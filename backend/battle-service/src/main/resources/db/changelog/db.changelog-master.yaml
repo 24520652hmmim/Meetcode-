@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: battle-001-schema-baseline
+      author: meetcode
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: "SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'app'"
+      changes:
+        - sql:
+            sql: "SELECT 1"
+      rollback:
+        - sql:
+            sql: "SELECT 1"

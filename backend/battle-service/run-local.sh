@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SERVICE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$SERVICE_DIR/../../scripts/run-service.sh" battle-service

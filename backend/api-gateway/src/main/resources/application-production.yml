@@ -1,0 +1,10 @@
+server:
+  address: ${SERVER_ADDRESS:0.0.0.0}
+spring:
+  liquibase:
+    enabled: false
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

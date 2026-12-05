@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+**/target/
+.idea/
+*.iml
+.DS_Store
+.run/
+.local/
+*.pem
+*.key
+*.p12
+*.jks
+
+# Python helpers and restricted legacy env backups
+__pycache__/
+*.pyc

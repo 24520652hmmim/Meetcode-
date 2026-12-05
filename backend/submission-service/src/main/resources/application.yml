@@ -1,0 +1,126 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SUBMISSION_PORT:8083}
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: submission-service
+  jackson:
+    default-property-inclusion: non_null
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+        delivery:
+          include: rabbit,outboxDelivery
+---
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:5432}/${SUBMISSION_DB_NAME}?connectTimeout=3&socketTimeout=5&currentSchema=app
+    username: ${SUBMISSION_DB_USER}
+    password: ${SUBMISSION_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 3000
+      validation-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  liquibase:
+    enabled: false
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    default-schema: app
+    liquibase-schema: migration
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST}
+    username: ${RABBITMQ_SUBMISSION_USER}
+    password: ${RABBITMQ_SUBMISSION_PASSWORD}
+    connection-timeout: 3s
+    requested-heartbeat: 10s
+    dynamic: false
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+      retry:
+        enabled: false
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+  paths-to-match: /api/v1/system/**,/api/v1/submissions/**,/api/v1/users/me/submissions,/api/v1/problems/*/submissions
+
+---
+meetcode:
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER}
+    audience: ${AUTH_JWT_AUDIENCE}
+    public-key-file: ${AUTH_JWT_PUBLIC_KEY_FILE}
+    key-id: ${AUTH_JWT_KEY_ID}
+    access-ttl-seconds: ${AUTH_ACCESS_TTL_SECONDS:900}
+    clock-skew-seconds: ${AUTH_CLOCK_SKEW_SECONDS:30}
+
+---
+spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-trailing-tokens: true
+server:
+  forward-headers-strategy: none
+  tomcat:
+    connection-timeout: 5s
+    max-swallow-size: 512KB
+meetcode:
+  submission:
+    problem-base-url: ${SUBMISSION_PROBLEM_BASE_URL:http://127.0.0.1:8082}
+    problem-service-token: ${SUBMISSION_PROBLEM_SERVICE_TOKEN:}
+    evaluation-token-hash: ${SUBMISSION_EVALUATION_TOKEN_HASH:}
+    problem-connect-timeout-ms: ${SUBMISSION_PROBLEM_CONNECT_TIMEOUT_MS:1000}
+    problem-read-timeout-ms: ${SUBMISSION_PROBLEM_READ_TIMEOUT_MS:2000}
+    max-source-bytes: ${SUBMISSION_MAX_SOURCE_BYTES:65536}
+    max-request-bytes: ${SUBMISSION_MAX_REQUEST_BYTES:524288}
+    rate-limit: ${SUBMISSION_RATE_LIMIT:10}
+    rate-window-seconds: ${SUBMISSION_RATE_WINDOW_SECONDS:60}
+    idempotency-retention-hours: ${SUBMISSION_IDEMPOTENCY_RETENTION_HOURS:24}
+    outbox-batch-size: ${SUBMISSION_OUTBOX_BATCH_SIZE:20}
+    outbox-poll-ms: ${SUBMISSION_OUTBOX_POLL_MS:500}
+    outbox-lease-seconds: ${SUBMISSION_OUTBOX_LEASE_SECONDS:30}
+    confirm-timeout-ms: ${SUBMISSION_CONFIRM_TIMEOUT_MS:5000}
+    outbox-max-attempts: ${SUBMISSION_OUTBOX_MAX_ATTEMPTS:20}
+    outbox-max-backlog: ${SUBMISSION_OUTBOX_MAX_BACKLOG:10000}
+    outbox-max-age-seconds: ${SUBMISSION_OUTBOX_MAX_AGE_SECONDS:3600}
+    max-event-bytes: ${SUBMISSION_MAX_EVENT_BYTES:262144}
+    relay-enabled: ${SUBMISSION_RELAY_ENABLED:true}
+logging:
+  level:
+    org.springframework.amqp.rabbit.listener: ERROR
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
+
+---
+spring:
+  jdbc:
+    template:
+      query-timeout: 3s

@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meetcode.local/contracts/evaluation.completed.v1",
+  "title": "evaluation.completed.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "submissionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "attemptId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "verdict": {
+      "enum": [
+        "ACCEPTED",
+        "WRONG_ANSWER",
+        "TIME_LIMIT_EXCEEDED",
+        "MEMORY_LIMIT_EXCEEDED",
+        "COMPILATION_ERROR",
+        "RUNTIME_ERROR",
+        "SYSTEM_ERROR"
+      ]
+    },
+    "passedTestCases": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "totalTestCases": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "executionTimeMs": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 600000
+    },
+    "memoryUsedKb": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 8388608
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "failureCode": {
+      "enum": [
+        null,
+        "WORKER_UNAVAILABLE",
+        "INTERNAL_FAILURE",
+        "ARTIFACT_UNAVAILABLE",
+        "EXECUTION_INFRASTRUCTURE_ERROR"
+      ]
+    },
+    "caseResults": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "caseIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "visibility": {
+            "enum": [
+              "PUBLIC",
+              "HIDDEN"
+            ]
+          },
+          "verdict": {
+            "enum": [
+              "ACCEPTED",
+              "WRONG_ANSWER",
+              "TIME_LIMIT_EXCEEDED",
+              "MEMORY_LIMIT_EXCEEDED",
+              "COMPILATION_ERROR",
+              "RUNTIME_ERROR",
+              "SYSTEM_ERROR"
+            ]
+          },
+          "executionTimeMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "memoryUsedKb": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        },
+        "required": [
+          "caseIndex",
+          "visibility",
+          "verdict"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "correlationId",
+    "submissionId",
+    "attemptId",
+    "verdict",
+    "completedAt"
+  ]
+}

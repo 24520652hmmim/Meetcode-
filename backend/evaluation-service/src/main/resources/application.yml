@@ -1,0 +1,36 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${EVALUATION_PORT:8084}
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: evaluation-service
+  jackson:
+    default-property-inclusion: non_null
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,rabbit
+---
+spring:
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST}
+    username: ${RABBITMQ_EVALUATION_USER}
+    password: ${RABBITMQ_EVALUATION_PASSWORD}
+    connection-timeout: 3s
+    requested-heartbeat: 10s
