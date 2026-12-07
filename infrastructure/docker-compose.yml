@@ -52,7 +52,12 @@ services:
     ports: ["127.0.0.1:${MONGO_PORT:-27017}:27017"]
     volumes: ["mongo-data:/data/db"]
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)' --username "$$MONGO_INITDB_ROOT_USERNAME" --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin"]
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'
+          --username "$$MONGO_INITDB_ROOT_USERNAME" --password "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin
       interval: 5s
       timeout: 4s
       retries: 30
@@ -74,7 +79,7 @@ services:
     image: redis:7.4.7-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
-    entrypoint: ["/bin/sh", "-ec", "exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes"]
+    entrypoint: ["/bin/sh", "-ec", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes']
     ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     volumes: ["redis-data:/data"]
     healthcheck:
@@ -92,7 +97,7 @@ services:
       RABBITMQ_APP_PASSWORD: ${RABBITMQ_APP_PASSWORD:?required}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:?required}
     ports: ["127.0.0.1:${RABBITMQ_PORT:-5672}:5672", "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"]
-    volumes: ["rabbit-data:/var/lib/rabbitmq", "./rabbitmq:/bootstrap:ro"]
+    volumes: ["rabbit-data:/var/lib/rabbitmq"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -100,10 +105,9 @@ services:
       retries: 30
     restart: unless-stopped
   rabbit-provision:
-    image: python:3.13.9-alpine
+    build: ./rabbitmq
     depends_on:
       rabbitmq: {condition: service_healthy}
-    volumes: ["./rabbitmq:/bootstrap:ro"]
     environment:
       RABBITMQ_ADMIN_USER: ${RABBITMQ_ADMIN_USER:?required}
       RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:?required}
@@ -118,7 +122,6 @@ services:
       RABBITMQ_BATTLE_PASSWORD: ${RABBITMQ_BATTLE_PASSWORD:?Run init-submission-env.sh}
       RABBITMQ_RECOMMENDATION_USER: ${RABBITMQ_RECOMMENDATION_USER:?Run init-submission-env.sh}
       RABBITMQ_RECOMMENDATION_PASSWORD: ${RABBITMQ_RECOMMENDATION_PASSWORD:?Run init-submission-env.sh}
-    entrypoint: ["python3", "/bootstrap/provision.py"]
     restart: "no"
   minio:
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z

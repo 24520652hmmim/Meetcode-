@@ -52,7 +52,7 @@ cd backend/user-service
 ./run-local.sh
 ```
 
-Both commands read backend/user-service/.env only. A direct manual equivalent from project root is `python3 scripts/local-env.py user-service java -jar backend/user-service/target/user-service-0.1.0-SNAPSHOT.jar`. Other modules use their own env/JAR. Each service retains application.yml/profile files. POM parent and technical libraries manage compilation; they do not merge environment settings. No Maven coordinate, DB name, issuer, volume name or API contract was renamed.
+Both commands read backend/user-service/.env only. A direct manual equivalent from project root is `scripts/local-env.sh user-service java -jar backend/user-service/target/user-service-0.1.0-SNAPSHOT.jar`. Other modules use their own env/JAR. Each service retains application.yml/profile files. POM parent and technical libraries manage compilation; they do not merge environment settings. No Maven coordinate, DB name, issuer, volume name or API contract was renamed.
 
 Change a service port in its own env and update the corresponding upstream URL in Gateway env; update Submission's own Problem base URL if Problem moves. Change infrastructure port in infrastructure env and explicitly align affected app env endpoints. Gateway route gates and CORS origins belong to Gateway env; User's auth-origin allowlist belongs to User env. Coordinate trusted issuer/audience/key ID and origins between applications rather than reading a shared config file at runtime.
 
@@ -60,15 +60,15 @@ Change a service port in its own env and update the corresponding upstream URL i
 
 ```bash
 ./scripts/dev-up.sh
-python3 scripts/compose.py ps -a
-python3 scripts/compose.py config --quiet
+scripts/compose.sh ps -a
+scripts/compose.sh config --quiet
 ./scripts/reprovision.sh
 ./scripts/dev-down.sh
 ```
 
 Only the explicit provisioning launcher reads multiple owned env files: infrastructure admin values plus an allowlist of DB/Mongo/MinIO/broker account fields needed to create accounts. It passes those to the Compose process without writing an aggregate env file. It does not pass JWT keys, auth tokens or app feature flags. Actual containers still receive only variables explicitly mapped in their Compose environment blocks. Individual app launchers never use this orchestration path. Stable --project-name meetcode/network/volumes are retained. Down never removes volumes.
 
-Use compose.py for all Compose commands; passing infrastructure/.env directly to docker compose is insufficient for jobs that need service-owned provisioning inputs. Do not replace the helper with a shared credentials file. Missing env configuration fails with a file path, not a dump of credentials.
+Use compose.sh for all Compose commands; passing infrastructure/.env directly to docker compose is insufficient for jobs that need service-owned provisioning inputs. Do not replace the helper with a shared credentials file. Missing env configuration fails with a file path, not a dump of credentials.
 
 ## Key and machine-token ownership
 
@@ -84,20 +84,22 @@ No real keys/tokens/env files were generated in this refactor. These commands ar
 No active .env existed in the inspected checkout. For an older installation that has one:
 
 ```bash
-python3 scripts/split-legacy-env.py
+scripts/split-legacy-env.sh
 ```
 
 This preflights conflicts/unmapped custom keys, preserves existing values including signing paths/issuer/database IDs, creates owned env files without overwriting existing files, keeps original bytes under ignored .local/env-backups with mode0600, then removes the active root aggregate file. It never changes database contents, keys or token values. Run init-local-env.sh afterwards to initialize any newly absent files, then the explicit key/machine initializers as needed. If a migrated existing file has blank required passwords because the old configuration was incomplete, supply credentials explicitly; do not silently regenerate credentials for persisted volumes. No rollback is automatic: use the restricted backup and coordinate restoration explicitly.
 
-## Windows
+## Windows via WSL
+
+Run these from WSL with Docker integration enabled. The local scripts use Bash, OpenSSL and jq. The smoke scripts also use curl and uuidgen.
 
 ```powershell
-python scripts/init-local-env.py
-python scripts/init-auth-env.py
-python scripts/init-problem-machine-env.py
-python scripts/init-submission-env.py
-python scripts/compose.py up -d --wait postgres mongodb redis rabbitmq minio
-python scripts/local-env.py user-service java -jar backend/user-service/target/user-service-0.1.0-SNAPSHOT.jar
+scripts/init-local-env.sh
+scripts/init-auth-env.sh
+scripts/init-problem-machine-env.sh
+scripts/init-submission-env.sh
+scripts/compose.sh up -d --wait postgres mongodb redis rabbitmq minio
+scripts/local-env.sh user-service java -jar backend/user-service/target/user-service-0.1.0-SNAPSHOT.jar
 ```
 
-Apply restrictive Windows file ACLs yourself; POSIX mode0600 is not an ACL guarantee. Bash wrappers remain macOS/Linux/WSL-compatible. No build, app startup, key/token provisioning, Docker operation or tests were executed for this refactor.
+Keep local credentials on the WSL filesystem with restrictive permissions. RabbitMQ provisioning builds an Alpine image with Bash, curl and jq.

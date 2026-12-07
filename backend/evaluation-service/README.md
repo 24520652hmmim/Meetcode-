@@ -1,11 +1,5 @@
-# MeetCode evaluation-service
+# MeetCode Evaluation Service
 
-This application owns `pom.xml`, `.env.example`, ignored `.env`, `.gitignore`, profile configuration and `run-local.sh`. Its launcher reads only `backend/evaluation-service/.env`; no root/other-service env is read.
+Evaluation consumes Submission's asynchronous judge requests and posts confirmed outcomes back to Submission. The worker is disabled by default. The Maven reactor retains Java 21 and its existing Spring Boot version.
 
-Initialize independent local files using the project-level scripts, then package this service and its library dependencies. Start from this directory:
-
-```bash
-./run-local.sh
-```
-
-Or from project root: `./scripts/run-service.sh evaluation-service`. Shared Maven parent manages versions/build only; runtime remains independent. Private values must never be committed. See [environment layout](../../docs/ENVIRONMENT_LAYOUT.md) for infrastructure provisioning, per-service credentials and migration of an old aggregate env. No runtime verification is claimed.
+Use the [Phase 05 runbook](../../docs/phase-05/RUNBOOK.md) to package, configure and start the worker on a private, dedicated judge. The local launcher loads only this module's `.env`. Management listens on port 8084 by default. See the [architecture](../../docs/phase-05/ARCHITECTURE.md) for wire behavior, limits and verdicts.

@@ -23,14 +23,46 @@ management:
         liveness:
           include: livenessState
         readiness:
-          include: readinessState,rabbit
+          include: readinessState,rabbit,evaluationWorker
 ---
 spring:
   rabbitmq:
     host: ${RABBITMQ_HOST:127.0.0.1}
     port: ${RABBITMQ_PORT:5672}
-    virtual-host: ${RABBITMQ_VHOST}
-    username: ${RABBITMQ_EVALUATION_USER}
-    password: ${RABBITMQ_EVALUATION_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:/meetcode}
+    username: ${RABBITMQ_EVALUATION_USER:meetcode_evaluation}
+    password: ${RABBITMQ_EVALUATION_PASSWORD:}
     connection-timeout: 3s
     requested-heartbeat: 10s
+    dynamic: false
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+      retry:
+        enabled: false
+evaluation:
+  enabled: ${EVALUATION_ENABLED:false}
+  isolated-host: ${EVALUATION_ISOLATED_HOST:false}
+  docker-host: ${EVALUATION_DOCKER_HOST:}
+  docker-cert-path: ${EVALUATION_DOCKER_CERT_PATH:}
+  sandbox-namespace: ${EVALUATION_SANDBOX_NAMESPACE:}
+  submission-base-url: ${EVALUATION_SUBMISSION_BASE_URL:http://127.0.0.1:8083}
+  problem-base-url: ${EVALUATION_PROBLEM_BASE_URL:http://127.0.0.1:8082}
+  submission-service-token: ${EVALUATION_SUBMISSION_SERVICE_TOKEN:}
+  problem-service-token: ${EVALUATION_PROBLEM_SERVICE_TOKEN:}
+  python-image: ${EVALUATION_PYTHON_IMAGE:}
+  cpp-image: ${EVALUATION_CPP_IMAGE:}
+  java-image: ${EVALUATION_JAVA_IMAGE:}
+  connect-timeout-ms: ${EVALUATION_CONNECT_TIMEOUT_MS:1000}
+  read-timeout-ms: ${EVALUATION_READ_TIMEOUT_MS:5000}
+  docker-action-timeout-ms: ${EVALUATION_DOCKER_ACTION_TIMEOUT_MS:3000}
+  compile-timeout-ms: ${EVALUATION_COMPILE_TIMEOUT_MS:15000}
+  max-concurrent-jobs: ${EVALUATION_MAX_CONCURRENT_JOBS:1}
+  host-budget-mb: ${EVALUATION_HOST_BUDGET_MB:1152}
+  host-cpu-budget: ${EVALUATION_HOST_CPU_BUDGET:1}
+  max-event-bytes: ${EVALUATION_MAX_EVENT_BYTES:262144}
+  max-job-duration-ms: ${EVALUATION_MAX_JOB_DURATION_MS:180000}
+  confirm-timeout-ms: ${EVALUATION_CONFIRM_TIMEOUT_MS:5000}
+  orphan-grace-seconds: ${EVALUATION_ORPHAN_GRACE_SECONDS:420}
+  allow-local-http: ${EVALUATION_ALLOW_LOCAL_HTTP:false}

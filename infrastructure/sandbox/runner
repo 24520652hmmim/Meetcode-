@@ -1,0 +1,81 @@
+#!/bin/sh
+# Trusted PID 1 until the fixed compiler or program is launched.
+set -eu
+umask 077
+export LC_ALL=C.UTF-8 HOME=/work TMPDIR=/work/tmp
+stage=$1
+memory_bytes=$2
+
+# Fail closed before reading source or running any submission. These checks complement
+# host configuration inspection and verify actual cgroup/process policy in the runner.
+test "$(id -u):$(id -g)" = 65532:65532
+test "$(cat /sys/fs/cgroup/memory.max)" = "$memory_bytes"
+test "$(cat /sys/fs/cgroup/memory.swap.max)" = 0
+test "$(cat /sys/fs/cgroup/pids.max)" = 64
+test "$(cat /sys/fs/cgroup/cpu.max)" = '100000 100000'
+grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status
+grep -Eq '^Seccomp:[[:space:]]+2$' /proc/self/status
+grep -Eq '^CapBnd:[[:space:]]+0+$' /proc/self/status
+grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status
+set -- /sys/class/net/*
+test "$#" = 1 && test "$1" = /sys/class/net/lo || exit 125
+grep -Fxq 'docker-default (enforce)' /proc/self/attr/current
+test "$(ulimit -n)" = 128
+awk '$1 == "Max" && $2 == "file" && $3 == "size" && $4 == 8388608 && $5 == 8388608 { found=1 } END { exit !found }' /proc/self/limits
+test "$(ulimit -c)" = 0
+awk '$5 == "/" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' /proc/self/mountinfo
+executable=0
+if [ "$stage:$MEETCODE_RUNNER" = run:cpp ]; then executable=1; fi
+awk -v executable="$executable" '
+    $5 == "/work" && $6 ~ /(^|,)nosuid(,|$)/ && $6 ~ /(^|,)nodev(,|$)/ {
+        if (executable != ($6 ~ /(^|,)noexec(,|$)/)) found=1
+    }
+    END { exit !found }
+' /proc/self/mountinfo
+test "$(df -kP /work | awk 'NR==2 {print $2}')" = 65536
+test ! -e /var/run/docker.sock
+
+case "$MEETCODE_RUNNER" in
+    python) command -v python3 >/dev/null ;;
+    cpp) command -v g++ >/dev/null ;;
+    java) command -v java >/dev/null; command -v javac >/dev/null ;;
+    *) exit 125 ;;
+esac
+cd /work
+mkdir tmp
+if [ "$stage" != probe ]; then
+    tar --extract --file=- --no-same-owner --no-same-permissions
+fi
+
+# Emitted by the trusted wrapper before user code can write either output stream.
+printf 'MEETCODE_READY_V1\n' >&2
+case "$stage:$MEETCODE_RUNNER" in
+    probe:*) exit 0 ;;
+    compile:cpp)
+        mkdir out
+        result=0
+        g++ -std=c++17 -O2 -pipe main.cpp -o out/program </dev/null >&2 || result=$?
+        case "$result" in 0) ;; 1) exit 42 ;; *) exit 125 ;; esac
+        cd out
+        exec tar --format=ustar -cf - -- program
+        ;;
+    compile:java)
+        mkdir out
+        result=0
+        javac -J-XX:ActiveProcessorCount=1 -J-Xmx256m -J-Djava.io.tmpdir=/work/tmp \
+            -encoding UTF-8 -proc:none -d out Main.java </dev/null >&2 || result=$?
+        case "$result" in 0) ;; 1) exit 42 ;; *) exit 125 ;; esac
+        cd out
+        test -f Main.class || exit 42
+        exec tar --format=ustar -cf - -- ./*.class
+        ;;
+    run:python) exec python3 -I -B -X utf8 main.py <input ;;
+    run:cpp) exec ./program <input ;;
+    run:java)
+        heap_mb=$((memory_bytes / 1048576 / 3))
+        exec java -XX:ActiveProcessorCount=1 -XX:+UseSerialGC -XX:+DisableAttachMechanism \
+            -XX:-UsePerfData -XX:ReservedCodeCacheSize=16m -XX:MaxMetaspaceSize=32m \
+            -Xss256k "-Xmx${heap_mb}m" -Djava.io.tmpdir=/work/tmp -cp /work Main <input
+        ;;
+    *) exit 125 ;;
+esac
