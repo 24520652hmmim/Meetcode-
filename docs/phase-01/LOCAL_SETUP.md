@@ -14,6 +14,8 @@ Prerequisites are Java 21, Bash 3.2+, Docker Compose v2, OpenSSL and jq. Install
 ./scripts/run-service.sh user-service
 ```
 
+The first startup builds the local MinIO image from pinned upstream server and client source. If another local PostgreSQL or MongoDB process already uses a default port, choose a free port in `infrastructure/.env` and use the same port in the service-owned `.env` files that connect to it.
+
 Other services run via their own wrapper/terminal, or `backend/<module>/run-local.sh`. Each application reads only its own `.env`. Infrastructure admin env lives at infrastructure/.env. Individual DB/app credentials remain in the owning service env; the explicit Compose provisioning helper collects only necessary account fields without creating a merged env file. Source files never source/evaluate env as shell code.
 
 Use project-root `scripts/compose.sh ps -a`, `scripts/compose.sh logs --tail=80 postgres`, or `scripts/compose.sh config --quiet`. To inspect migration metadata, use compose.sh exec postgres with a local administrator shell/psql and query migration.databasechangelog; do not print credentials or use runtime credentials for metadata access. Stable project name meetcode and all volume identities are unchanged. Down preserves volumes. Port changes must be reflected in each affected service's own endpoint configuration; do not kill unrelated processes.
