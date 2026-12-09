@@ -9,7 +9,7 @@
     </parent>
     <artifactId>user-service</artifactId>
 
-    <dependencies>
+    <dependencies>   
         <dependency>
             <groupId>com.meetcode</groupId>
             <artifactId>common</artifactId>

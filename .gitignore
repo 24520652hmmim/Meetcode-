@@ -15,3 +15,6 @@
 # Python helpers and restricted legacy env backups
 __pycache__/
 *.pyc
+
+# Local agent instructions
+/AGENTS.md

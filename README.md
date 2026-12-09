@@ -4,6 +4,10 @@ MeetCode is a coding practice app with a React frontend and Java 21 Spring Boot 
 
 ## Run locally
 
+**Already set up?** Open Docker Desktop, then run `./scripts/dev-up.sh` from the MeetCode repository root. Start the [backend services in separate terminals](#2-build-and-start-the-backend), then run `npm run dev` from `frontend/`. Open [http://localhost:5173](http://localhost:5173). Rebuild the backend if you changed Java code.
+
+Follow the steps below for a first-time setup.
+
 Install Java 21, Docker with Compose v2, Bash, OpenSSL, jq, and Node.js 22.12 or newer with npm. On macOS, open Docker Desktop and wait for `docker info` to succeed. Run the following from the repository root.
 
 ### 1. Initialize configuration and start infrastructure
@@ -45,7 +49,7 @@ PROBLEM_ROUTES_ENABLED=true
 SUBMISSION_ROUTES_ENABLED=true
 ```
 
-Start each service in its own terminal from the repository root:
+For the web app with queued submissions, start these four services. Run each command in a separate terminal from the repository root:
 
 ```bash
 ./scripts/run-service.sh user-service
@@ -54,7 +58,17 @@ Start each service in its own terminal from the repository root:
 ./scripts/run-service.sh api-gateway
 ```
 
-The Gateway listens on `8080`. User, Problem and Submission use `8081`, `8082` and `8083`. The Battle and Recommendation service skeletons can also be started using `run-service.sh` with `battle-service` and `recommendation-service`, on `8085` and `8086`.
+The Gateway listens on `8080`. User, Problem and Submission use `8081`, `8082` and `8083`.
+
+To run all seven backend processes, also start these three in separate terminals:
+
+```bash
+./scripts/run-service.sh evaluation-service
+./scripts/run-service.sh battle-service
+./scripts/run-service.sh recommendation-service
+```
+
+They listen on `8084`, `8085` and `8086` respectively. Battle and Recommendation are service skeletons. With the default `EVALUATION_ENABLED=false`, Evaluation starts its management endpoint only. To consume and judge submissions, follow [Real evaluation](#real-evaluation).
 
 Verify that the Gateway is ready and the Problem API returns a successful response:
 
