@@ -113,6 +113,13 @@ meetcode:
     outbox-max-age-seconds: ${SUBMISSION_OUTBOX_MAX_AGE_SECONDS:3600}
     max-event-bytes: ${SUBMISSION_MAX_EVENT_BYTES:262144}
     relay-enabled: ${SUBMISSION_RELAY_ENABLED:true}
+    queue:
+      max-outstanding: ${SUBMISSION_EVALUATION_MAX_OUTSTANDING:1000}
+      max-waiting-age-seconds: ${SUBMISSION_EVALUATION_MAX_WAITING_AGE_SECONDS:3600}
+      automatic-recovery: ${SUBMISSION_EVALUATION_AUTO_RECOVERY:false}
+      operator-replay: ${SUBMISSION_EVALUATION_OPERATOR_REPLAY:false}
+      stale-seconds: ${SUBMISSION_EVALUATION_STALE_SECONDS:1800}
+      max-replays: ${SUBMISSION_EVALUATION_MAX_REPLAYS:2}
 logging:
   level:
     org.springframework.amqp.rabbit.listener: ERROR

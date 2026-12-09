@@ -20,7 +20,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 @Configuration(proxyBeanMethods=false) @EnableMethodSecurity
-@EnableConfigurationProperties({JwtSettings.class,SubmissionSettings.class})
+@EnableConfigurationProperties({JwtSettings.class,SubmissionSettings.class,QueueReliabilitySettings.class})
 public class SubmissionSecurityConfiguration {
     @Bean Clock authClock() { return Clock.systemUTC(); }
     @Bean JwtDecoder jwtDecoder(JwtSettings settings,Clock clock) { return JwtVerification.decoder(settings,clock); }
@@ -48,6 +48,7 @@ public class SubmissionSecurityConfiguration {
         http.authorizeHttpRequests(auth -> {
             auth.requestMatchers(HttpMethod.GET,"/actuator/health","/actuator/health/liveness","/actuator/health/readiness","/actuator/health/delivery").permitAll();
             if(local) auth.requestMatchers(HttpMethod.GET,"/api/v1/system/submission/ping","/v3/api-docs/**","/swagger-ui/**","/swagger-ui.html").permitAll();
+            if(local) auth.requestMatchers(HttpMethod.POST,"/ops/v1/evaluation/*/attempts/*/replay").hasRole("ADMIN");
             auth.requestMatchers(HttpMethod.POST,"/api/v1/submissions").hasAnyRole("USER","ADMIN");
             auth.requestMatchers(HttpMethod.GET,"/api/v1/submissions/*","/api/v1/users/me/submissions","/api/v1/problems/*/submissions").hasAnyRole("USER","ADMIN");
             auth.anyRequest().denyAll();

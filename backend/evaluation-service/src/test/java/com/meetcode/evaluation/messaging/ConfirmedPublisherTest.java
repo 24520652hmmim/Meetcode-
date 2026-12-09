@@ -23,7 +23,7 @@ class ConfirmedPublisherTest {
         try (var publisher = new ConfirmedPublisher(template, 1, 500)) {
             assertThat(publisher.send("exchange", "key", message)).isFalse();
         }
-        verify(template, times(2)).send(eq("exchange"), eq("key"), same(message), any(CorrelationData.class));
+        verify(template, times(3)).send(eq("exchange"), eq("key"), same(message), any(CorrelationData.class));
     }
 
     @Test void mandatoryReturnOverridesPositiveConfirm() throws InterruptedException {

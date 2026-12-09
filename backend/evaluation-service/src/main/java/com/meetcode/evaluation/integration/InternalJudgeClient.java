@@ -80,7 +80,7 @@ public final class InternalJudgeClient implements JudgeData, AutoCloseable {
 
     private HttpResponse<byte[]> get(URI uri, String token, String accept, Job job, int limit, Deadline deadline,
                                      FailureCode code) throws InterruptedException {
-        for (int attempt = 0; attempt < 2; attempt++) {
+        for (int attempt = 0; attempt < 3; attempt++) {
             long timeout = deadline.cappedMillis(settings.readTimeoutMs());
             if (timeout == 0) break;
             var request = HttpRequest.newBuilder(uri).timeout(Duration.ofMillis(timeout))
@@ -90,7 +90,7 @@ public final class InternalJudgeClient implements JudgeData, AutoCloseable {
             try {
                 var result = future.get(timeout, TimeUnit.MILLISECONDS);
                 int status = result.statusCode();
-                if (status != 429 && status != 502 && status != 503 && status != 504) return result;
+                if (status != 408 && status != 429 && status != 502 && status != 503 && status != 504) return result;
             } catch (ExecutionException failure) {
                 if (failure.getCause() instanceof BodyTooLarge) throw new Failure(code);
             } catch (TimeoutException ignored) {
@@ -98,7 +98,9 @@ public final class InternalJudgeClient implements JudgeData, AutoCloseable {
             } finally {
                 future.cancel(true);
             }
-            if (attempt == 0 && deadline.cappedMillis(100) == 100) Thread.sleep(100);
+            long backoff = 100L << attempt;
+            if (attempt == 2 || deadline.cappedMillis(backoff) < backoff) break;
+            Thread.sleep(backoff);
         }
         throw new Failure(code);
     }

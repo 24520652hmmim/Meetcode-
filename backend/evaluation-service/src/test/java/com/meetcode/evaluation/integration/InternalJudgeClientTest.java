@@ -16,6 +16,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.*;
@@ -98,6 +99,27 @@ class InternalJudgeClientTest {
         payload.set(new byte[4096]);
         assertThatThrownBy(() -> client.artifact(job, test, true, deadline()))
                 .isInstanceOf(Failure.class).hasMessage("ARTIFACT_UNAVAILABLE");
+    }
+
+    @Test void retriesTemporaryErrorsWithinABoundedBudget() throws Exception {
+        var calls = new AtomicInteger();
+        var status = new AtomicInteger(503);
+        server.createContext(executionPath(), exchange -> {
+            int attempt = calls.incrementAndGet();
+            if (status.get() == 503 && attempt == 3) {
+                json(exchange, 409, ApiResponse.failure("SUBMISSION_ALREADY_TERMINAL", "fixture",
+                        List.of(), job.correlationId()));
+            } else {
+                json(exchange, status.get(), ApiResponse.failure("FIXTURE", "fixture", List.of(), job.correlationId()));
+            }
+        });
+
+        assertThat(client.execution(job, deadline())).isEmpty();
+        assertThat(calls).hasValue(3);
+        calls.set(0);
+        status.set(403);
+        assertThatThrownBy(() -> client.execution(job, deadline())).isInstanceOf(Failure.class);
+        assertThat(calls).hasValue(1);
     }
 
     private String executionPath() { return "/internal/v1/submissions/" + job.submissionId() + "/execution-data"; }

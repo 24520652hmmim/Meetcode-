@@ -17,8 +17,10 @@ import org.springframework.boot.actuate.health.HealthIndicator;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,20 +42,32 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
     private static final String INSTANCE = "com.meetcode.sandbox.instance";
     private static final String SUBMISSION = "com.meetcode.sandbox.submission";
     private static final String ATTEMPT = "com.meetcode.sandbox.attempt";
+    private static final String HOST_LOCK = "com.meetcode.sandbox.host-lock";
     private static final String DAEMON_LABEL = "com.meetcode.judge=";
-    private enum State { INITIALIZING, DAEMON_UNAVAILABLE, IMAGE_UNAVAILABLE, POLICY_UNSUPPORTED, CLEANUP_FAILED, READY }
+    private enum State { INITIALIZING, HOST_LOCK_UNAVAILABLE, DAEMON_UNAVAILABLE, IMAGE_UNAVAILABLE, POLICY_UNSUPPORTED, CLEANUP_FAILED, READY }
 
     private final EvaluationSettings settings;
     private final MeterRegistry meters;
     private final DockerClient docker;
     private final ThreadPoolExecutor actions;
+    private final Path hostLockPath;
+    private JudgeHostLock hostLock;
     private final String instance = UUID.randomUUID().toString();
     private final java.util.Set<String> active = ConcurrentHashMap.newKeySet();
     private volatile State state = State.INITIALIZING;
 
     public DockerSandbox(EvaluationSettings settings, MeterRegistry meters) {
+        this(settings, meters, "");
+    }
+
+    public DockerSandbox(EvaluationSettings settings, MeterRegistry meters, String localLockFile) {
         this.settings = settings;
         this.meters = meters;
+        hostLockPath = localLockFile.isBlank() ? null : Path.of(localLockFile);
+        if (hostLockPath != null && (!"unix".equals(settings.dockerHost().getScheme())
+                || !"Linux".equals(System.getProperty("os.name")))) {
+            throw new IllegalArgumentException("Judge host lock requires a local Linux daemon");
+        }
         boolean tls = "tcp".equals(settings.dockerHost().getScheme());
         var builder = DefaultDockerClientConfig.createDefaultConfigBuilder().withDockerHost(settings.dockerHost().toString())
                 .withDockerTlsVerify(tls).withApiVersion("1.44");
@@ -72,6 +86,10 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
 
     public void initialize() throws InterruptedException {
         try {
+            if (hostLockPath != null) {
+                state = State.HOST_LOCK_UNAVAILABLE;
+                hostLock = JudgeHostLock.acquire(hostLockPath);
+            }
             state = State.DAEMON_UNAVAILABLE;
             var info = action(() -> docker.infoCmd().exec(), actionDeadline());
             if (!"linux".equals(info.getOsType()) || !"2".equals(info.getCGroupVersion())
@@ -106,7 +124,7 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
                 if (result.outcome() != Outcome.EXITED || result.exitCode() != 0) return;
             }
             state = State.READY;
-        } catch (RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
             meters.counter("meetcode.evaluation.sandbox.failures", "stage", state.name()).increment();
         }
     }
@@ -211,10 +229,14 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
     }
 
     private Map<String, String> labels(Invocation invocation, String execution) {
-        return Map.of(NAMESPACE, settings.sandboxNamespace(), EXECUTION, execution, INSTANCE, instance,
+        var labels = Map.of(NAMESPACE, settings.sandboxNamespace(), EXECUTION, execution, INSTANCE, instance,
                 EXPIRY, Long.toString(Instant.now().plusSeconds(settings.orphanGraceSeconds()).getEpochSecond()),
                 SUBMISSION, invocation.job() == null ? "probe" : invocation.job().submissionId().toString(),
                 ATTEMPT, invocation.job() == null ? "probe" : invocation.job().attemptId().toString());
+        if (hostLock == null) return labels;
+        var fenced = new HashMap<>(labels);
+        fenced.put(HOST_LOCK, hostLock.identity());
+        return Map.copyOf(fenced);
     }
 
     private void cleanup(String id, Map<String, String> labels, boolean force) {
@@ -271,7 +293,19 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
                     continue;
                 }
             }
-            // An unowned live runner or ambiguous previous worker blocks local admission.
+            if (startup && expired(labels) && hostLock != null && hostLock.held()
+                    && hostLock.identity().equals(labels.get(HOST_LOCK))
+                    && !instance.equals(labels.get(INSTANCE))) {
+                var previous = inspect(item.getId(), actionDeadline());
+                String ownedName = "/meetcode-" + settings.sandboxNamespace() + "-" + execution;
+                if (ownedName.equals(previous.getName()) && previous.getState() != null
+                        && Boolean.TRUE.equals(previous.getState().getRunning())) {
+                    cleanup(item.getId(), labels, true);
+                    meters.counter("meetcode.evaluation.sandbox.orphans.recovered").increment();
+                    continue;
+                }
+            }
+            // Uncertain ownership blocks local admission.
             if (startup || expired(labels)) return false;
         }
         return true;
@@ -316,6 +350,10 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
 
     @Override public void close() throws IOException {
         actions.shutdownNow();
-        docker.close();
+        try {
+            docker.close();
+        } finally {
+            if (hostLock != null) hostLock.close();
+        }
     }
 }
