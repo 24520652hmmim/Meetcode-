@@ -44,6 +44,7 @@ spring:
 evaluation:
   enabled: ${EVALUATION_ENABLED:false}
   isolated-host: ${EVALUATION_ISOLATED_HOST:false}
+  host-lock-file: ${EVALUATION_HOST_LOCK_FILE:}
   docker-host: ${EVALUATION_DOCKER_HOST:}
   docker-cert-path: ${EVALUATION_DOCKER_CERT_PATH:}
   sandbox-namespace: ${EVALUATION_SANDBOX_NAMESPACE:}

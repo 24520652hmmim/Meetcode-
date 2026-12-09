@@ -17,9 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SubmissionAcceptanceWriter {
     private final SubmissionRepository submissions;private final SubmissionQuota quota;private final OutboxRepository outbox;
+    private final EvaluationQueueCapacity capacity;
     private final JdbcTemplate jdbc;private final Clock clock;private final SubmissionSettings settings;
-    public SubmissionAcceptanceWriter(SubmissionRepository submissions,SubmissionQuota quota,OutboxRepository outbox,JdbcTemplate jdbc,Clock clock,SubmissionSettings settings) {
-        this.submissions=submissions;this.quota=quota;this.outbox=outbox;this.jdbc=jdbc;this.clock=clock;this.settings=settings;
+    public SubmissionAcceptanceWriter(SubmissionRepository submissions,SubmissionQuota quota,OutboxRepository outbox,JdbcTemplate jdbc,Clock clock,SubmissionSettings settings,EvaluationQueueCapacity capacity) {
+        this.submissions=submissions;this.quota=quota;this.outbox=outbox;this.jdbc=jdbc;this.clock=clock;this.settings=settings;this.capacity=capacity;
     }
     public static Accepted replay(SubmissionRepository.Replay replay,String fingerprint) {
         if(!replay.fingerprint().equals(fingerprint)) throw new ApiException(409,"IDEMPOTENCY_CONFLICT","Idempotency key was used for different content");
@@ -35,6 +36,7 @@ public class SubmissionAcceptanceWriter {
         }
         if(outbox.backlog()>=settings.outboxMaxBacklog() || outbox.oldestAgeSeconds()>settings.outboxMaxAgeSeconds())
             throw new ApiException(503,"SUBMISSION_CAPACITY_EXCEEDED","Durable backlog capacity exceeded");
+        capacity.requireCapacity();
         quota.consume(user);var now=clock.instant();UUID id=UUID.randomUUID(),attempt=UUID.randomUUID(),event=UUID.randomUUID();
         var row=new Submission(id,user,metadata.problemId(),metadata.problemVersion(),metadata.difficulty(),metadata.skillIds(),body.language(),body.sourceCode(),sourceHash,null,Status.PENDING,attempt,metadata.timeLimitMs(),metadata.memoryLimitMb(),now,null,null,null,now,0);
         submissions.insert(row);submissions.idempotency(user,key,fingerprint,id,now);

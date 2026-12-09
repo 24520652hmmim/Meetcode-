@@ -1,0 +1,34 @@
+# Phase 06 queue reliability
+
+The wire contract and RabbitMQ topology remain compatible with Phase 04–05. Submission owns PostgreSQL and the canonical result. Evaluation workers compete for messages on the same queue and run on dedicated judge daemons.
+
+| Task | Implementation |
+| --- | --- |
+| BE-073 | `infrastructure/rabbitmq/provision.sh` declares the existing four exchanges, six queues and seven bindings. |
+| BE-074 | Submission `Events` and Evaluation `EvaluationProtocol` preserve exact versioned keys. |
+| BE-075 | Evaluation uses manual ACK after a confirmed routed final event or quarantine. Submission ACKs valid results after its transaction commits. |
+| BE-076 | Correlated confirms and mandatory returns remain in both publishers. Evaluation retries transient publication failures with the same bytes and treats a mandatory return as unroutable. |
+| BE-077 | Evaluation HTTP reads and confirm attempts have up to three attempts with 100/200 ms backoff. HTTP auth and integrity failures fail directly. Submission retains its delayed outbox retry and bounded result-consumer retry. User verdicts are published as results. |
+| BE-078 | Existing result DLQ and Evaluation quorum quarantine retain failed deliveries or safe job metadata. The opt-in local admin endpoint re-arms an eligible original request through the Submission outbox. |
+| BE-079 | Existing inbox fingerprints, PostgreSQL uniqueness and current-attempt checks protect canonical results and graded events. |
+| BE-080 | RabbitMQ can redeliver a request when its channel closes. Opt-in reconciliation re-arms stale RUNNING jobs and failed request outbox rows in bounded batches. Local judge recovery can remove matched expired runners from a previous lock-owning worker. |
+| BE-081 | Evaluation uses prefetch 1 for each worker slot. Submission retains separately bounded result-consumer settings. |
+| BE-082 | Existing Evaluation slot limits and per-daemon CPU/RAM admission remain enforced. Shutdown allows in-flight work to finish within a bounded budget before the channel is closed. |
+| BE-083 | Separate worker processes can share the same RabbitMQ vhost and compete on the request queue. Each replica uses its own dedicated daemon and namespace. The canonical result is idempotent even when work is delivered more than once. |
+| BE-084 | Submission checks capped outstanding count and maximum waiting age using the durable submission lifecycle. It returns HTTP 503 when either limit is reached. Idempotency replays can still return the original acceptance. |
+| BE-085 | Integration fixtures cover unacknowledged delivery after connection loss, lost routing and outbox replay, duplicates, late events, operator replay and admission rejection. Existing Evaluation broker fixtures cover confirmed quarantine and mandatory returns. |
+
+## Operational behavior
+
+- **Capacity** defaults to 1,000 outstanding submissions and a 3,600-second oldest waiting threshold. Set `SUBMISSION_EVALUATION_MAX_OUTSTANDING` and `SUBMISSION_EVALUATION_MAX_WAITING_AGE_SECONDS` per deployment. PostgreSQL counts PENDING, QUEUED and RUNNING jobs, including jobs already published. Age is measured from submission acceptance for PENDING and QUEUED jobs. Counts are capped for bounded queries. Concurrent acceptances can briefly overshoot this threshold. This lifecycle view includes work outside RabbitMQ's ready list. For broker-specific counts, inspect ready and unacknowledged messages separately in RabbitMQ Management.
+- **Reconciliation** is opt-in through `SUBMISSION_EVALUATION_AUTO_RECOVERY=true` on Submission Service. It checks up to five eligible rows per pass, with row locks that skip another instance's claim. The default stale threshold is 1,800 seconds and the default total replay budget is two per request. Enable the existing outbox relay. A routinely backed-up QUEUED job remains in its queue. Old RUNNING jobs and exhausted request outbox rows can be re-armed. Requests over budget stay visible for operator investigation. An already-running duplicate is possible, so the first canonical result remains authoritative.
+- **Operator replay** requires `SUBMISSION_EVALUATION_OPERATOR_REPLAY=true`, the local Submission profile and a local ADMIN JWT. Call `POST /ops/v1/evaluation/{submissionId}/attempts/{attemptId}/replay` directly on Submission Service. Use the validated submission and attempt IDs from the quarantine job record. A 202 schedules the original payload for the normal confirmed outbox relay. A 409 means the attempt failed the eligibility checks, such as a recent replay, work currently leased, terminal state, or an exhausted replay budget. The source DLQ/quarantine record stays available for investigation. Unidentifiable input has no replay path. The replay actor, count and timestamp are recorded in PostgreSQL.
+- **Isolated Docker recovery** requires an absolute `EVALUATION_HOST_LOCK_FILE` in a protected Linux directory, one stable file per dedicated daemon, the same file across restarts, and a local Unix socket. Keep the file in place. The OS releases the lock on process exit. The replacement worker verifies the expired runner's worker namespace, exact name and lock-file identity before any forced removal. Runners from older versions without the lock label, remotely controlled daemons, and uncertain or unexpired ownership require operator review.
+- **Horizontal scaling** uses one Evaluation process per dedicated judge daemon. Use a distinct sandbox namespace and daemon label per replica, with budgets sized for that host. Keep all replicas on the same RabbitMQ request queue and deploy matching schemas and worker settings. Broker redelivery or recovery replay can trigger repeated execution. Submission inbox and result constraints prevent a second canonical grade.
+- **Metrics** include `meetcode.submission.evaluation.outstanding`, `meetcode.submission.evaluation.oldest.waiting.seconds`, `meetcode.submission.evaluation.stale`, admission rejections, and replay counts split by automatic and operator modes. Evaluation reports recovered Docker orphans and preserves existing worker health and occupancy metrics.
+
+The result consumer's legacy classic DLX remains in place. Its failure behavior retains the limitations of classic dead-letter forwarding. Evaluation quarantine contains a sanitized reason, digest and typed job when available. Durable work recovery uses the original Submission outbox row, so it does not depend on consuming a quarantine message.
+
+## Verification
+
+Production and test sources compile with Java 21 using the Maven wrapper. Test execution, Liquibase migration against a running database, multi-worker load and real judge recovery still need runtime verification. The connection-loss fixture closes a broker connection with an outstanding delivery. A whole-process crash and an isolated Docker orphan recovery drill are separate runtime checks.

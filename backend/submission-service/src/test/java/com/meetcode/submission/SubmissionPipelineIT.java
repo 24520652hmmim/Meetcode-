@@ -52,6 +52,8 @@ class SubmissionPipelineIT {
         registry.add("spring.rabbitmq.host",BROKER::getHost);registry.add("spring.rabbitmq.port",BROKER::getAmqpPort);
         registry.add("spring.rabbitmq.username",BROKER::getAdminUsername);registry.add("spring.rabbitmq.password",BROKER::getAdminPassword);registry.add("spring.rabbitmq.virtual-host",() -> "/");
         registry.add("meetcode.jwt.public-key-file",PUBLIC::toString);registry.add("meetcode.jwt.issuer",() -> "https://issuer.test");registry.add("meetcode.jwt.audience",() -> "meetcode-api");registry.add("meetcode.jwt.key-id",() -> "test-key");
+        registry.add("meetcode.submission.queue.operator-replay",() -> true);
+        registry.add("meetcode.submission.queue.max-waiting-age-seconds",() -> 60);
         registry.add("meetcode.submission.relay-enabled",() -> false);registry.add("SUBMISSION_CONSUMER_ENABLED",() -> false);
     }
     @Autowired MockMvc mvc;@Autowired ObjectMapper mapper;@Autowired JdbcTemplate jdbc;
@@ -143,6 +145,119 @@ class SubmissionPipelineIT {
         assertThat(results.apply(conflict)).isEqualTo(EvaluationResultService.Outcome.CONFLICT);
         assertThat(repository.find(row.id(),false).orElseThrow().status()).isEqualTo(Status.ACCEPTED);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM app.outbox_events WHERE aggregate_id=? AND event_type=?",Integer.class,row.id(),Events.GRADED)).isEqualTo(1);
+    }
+
+    @Test void lostConnectionRedeliversWithoutDuplicatingTheCanonicalResult() throws Exception {
+        var accepted = submissions.create(UUID.randomUUID(), new Create(PROBLEM, Language.PYTHON, "print(1)", null),
+                null, UUID.randomUUID());
+        var request = outbox.claim().orElseThrow();
+        publisher.send(request);
+        assertThat(outbox.published(request)).isTrue();
+
+        var lostConnection = connection();
+        try {
+            var channel = lostConnection.createChannel();
+            var unacked = channel.basicGet("evaluation.requested.v1", false);
+            assertThat(unacked).isNotNull();
+            assertThat(unacked.getProps().getMessageId()).isEqualTo(request.eventId().toString());
+        } finally {
+            lostConnection.abort();
+        }
+
+        try (var connection = connection(); var channel = connection.createChannel()) {
+            var delivery = org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10))
+                    .until(() -> channel.basicGet("evaluation.requested.v1", false), Objects::nonNull);
+            assertThat(delivery.getEnvelope().isRedeliver()).isTrue();
+            assertThat(delivery.getProps().getMessageId()).isEqualTo(request.eventId().toString());
+
+            var job = mapper.readValue(delivery.getBody(), Requested.class);
+            var completed = new Completed(1, UUID.randomUUID(), job.correlationId(), job.submissionId(),
+                    job.attemptId(), Status.ACCEPTED, 1, 1, 2L, null, Instant.now(), null, List.of());
+            var result = new EvaluationProtocol.Delivery(Events.COMPLETED, completed.eventId(), job.correlationId(),
+                    job.submissionId(), job.attemptId(), completed, protocol.fingerprint(List.of(Events.COMPLETED, completed)));
+            assertThat(results.apply(result)).isEqualTo(EvaluationResultService.Outcome.COMPLETED);
+            assertThat(results.apply(result)).isEqualTo(EvaluationResultService.Outcome.DUPLICATE);
+            var started = new Started(1, UUID.randomUUID(), job.correlationId(), job.submissionId(), job.attemptId(), Instant.now());
+            var lateStart = new EvaluationProtocol.Delivery(Events.STARTED, started.eventId(), job.correlationId(),
+                    job.submissionId(), job.attemptId(), started, protocol.fingerprint(List.of(Events.STARTED, started)));
+            assertThat(results.apply(lateStart)).isEqualTo(EvaluationResultService.Outcome.LATE_STARTED);
+            channel.basicAck(delivery.getEnvelope().getDeliveryTag(), false);
+        }
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.submission_results WHERE submission_id=?",
+                Integer.class, accepted.submissionId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.outbox_events WHERE aggregate_id=? AND event_type=?",
+                Integer.class, accepted.submissionId(), Events.GRADED)).isEqualTo(1);
+    }
+
+    @Test void operatorRearmsOnlyAnEligibleAttemptWithTheOriginalMessage() throws Exception {
+        var accepted = submissions.create(UUID.randomUUID(), new Create(PROBLEM, Language.PYTHON, "print(1)", null),
+                null, UUID.randomUUID());
+        var first = outbox.claim().orElseThrow();
+        assertThat(outbox.published(first)).isTrue();
+        var submission = repository.find(accepted.submissionId(), false).orElseThrow();
+        String path = "/ops/v1/evaluation/" + submission.id() + "/attempts/" + submission.attemptId() + "/replay";
+        UUID operator = UUID.randomUUID();
+        var admin = jwt().jwt(token -> token.subject(operator.toString())).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        mvc.perform(post(path).with(admin)).andExpect(status().isConflict());
+
+        jdbc.update("UPDATE app.submissions SET updated_at=clock_timestamp()-interval '1 hour' WHERE id=?", submission.id());
+        jdbc.update("""
+                UPDATE app.outbox_events SET published_at=clock_timestamp()-interval '1 hour',
+                    next_attempt_at=clock_timestamp()-interval '1 hour' WHERE event_id=?
+                """, first.eventId());
+        mvc.perform(post(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).with(admin)).andExpect(status().isAccepted());
+        mvc.perform(post(path).with(admin)).andExpect(status().isConflict());
+
+        var replay = outbox.claim().orElseThrow();
+        assertThat(replay.eventId()).isEqualTo(first.eventId());
+        assertThat(replay.correlationId()).isEqualTo(first.correlationId());
+        assertThat(replay.payload()).isEqualTo(first.payload());
+        assertThat(jdbc.queryForObject("SELECT last_replayed_by FROM app.outbox_events WHERE event_id=?",
+                UUID.class, first.eventId())).isEqualTo(operator);
+    }
+
+    @Test void unroutablePublishRetainsTheOutboxEventAndRecoversWhenRoutingReturns() throws Exception {
+        var accepted = submissions.create(UUID.randomUUID(), new Create(PROBLEM, Language.PYTHON, "print(1)", null),
+                null, UUID.randomUUID());
+        var first = outbox.claim().orElseThrow();
+        try (var connection = connection(); var channel = connection.createChannel()) {
+            channel.queueUnbind("evaluation.requested.v1", Events.SUBMISSION_EXCHANGE, Events.REQUESTED);
+            try {
+                assertThatThrownBy(() -> publisher.send(first)).isInstanceOf(IllegalStateException.class);
+                outbox.failed(first, "BROKER_DELIVERY_FAILED");
+                assertThat(outbox.backlog()).isEqualTo(1);
+                assertThat(repository.find(accepted.submissionId(), false).orElseThrow().status()).isEqualTo(Status.PENDING);
+            } finally {
+                channel.queueBind("evaluation.requested.v1", Events.SUBMISSION_EXCHANGE, Events.REQUESTED);
+            }
+            jdbc.update("UPDATE app.outbox_events SET next_attempt_at=clock_timestamp() WHERE event_id=?", first.eventId());
+            var retry = outbox.claim().orElseThrow();
+            assertThat(retry.eventId()).isEqualTo(first.eventId());
+            publisher.send(retry);
+            assertThat(outbox.published(retry)).isTrue();
+            var receipt = channel.basicGet("evaluation.requested.v1", true);
+            assertThat(receipt).isNotNull();
+            assertThat(receipt.getProps().getMessageId()).isEqualTo(first.eventId().toString());
+        }
+        assertThat(repository.find(accepted.submissionId(), false).orElseThrow().status()).isEqualTo(Status.QUEUED);
+    }
+
+    @Test void publishedOutboxDoesNotHideAnOldEvaluationBacklog() {
+        UUID user = UUID.randomUUID();
+        var source = new Create(PROBLEM, Language.PYTHON, "print(1)", null);
+        var accepted = submissions.create(user, source, "first", UUID.randomUUID());
+        assertThat(outbox.published(outbox.claim().orElseThrow())).isTrue();
+        jdbc.update("UPDATE app.submissions SET submitted_at=clock_timestamp()-interval '2 minutes' WHERE id=?",
+                accepted.submissionId());
+        assertThat(outbox.backlog()).isZero();
+        assertThatThrownBy(() -> submissions.create(user, source, "second", UUID.randomUUID()))
+                .isInstanceOf(com.meetcode.submission.exception.ApiException.class)
+                .hasMessage("Evaluation backlog capacity exceeded");
+        assertThat(submissions.create(user, source, "first", UUID.randomUUID()).submissionId())
+                .isEqualTo(accepted.submissionId());
     }
     @AfterAll static void cleanup() throws Exception { Files.deleteIfExists(PUBLIC); }
 }

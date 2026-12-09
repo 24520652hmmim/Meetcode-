@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 public final class ConfirmedPublisher implements AutoCloseable {
+    private enum Outcome { CONFIRMED, UNROUTABLE, RETRYABLE }
     private final RabbitTemplate rabbit;
     private final ThreadPoolExecutor publications;
     private final int timeoutMs;
@@ -25,21 +26,24 @@ public final class ConfirmedPublisher implements AutoCloseable {
     }
 
     public boolean send(String exchange, String routing, Message message) throws InterruptedException {
-        for (int attempt = 0; attempt < 2; attempt++) {
-            if (once(exchange, routing, message)) return true;
-            if (attempt == 0) Thread.sleep(150);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            Outcome outcome = once(exchange, routing, message);
+            if (outcome == Outcome.CONFIRMED) return true;
+            if (outcome == Outcome.UNROUTABLE) return false;
+            if (attempt < 2) Thread.sleep(100L << attempt);
         }
         return false;
     }
 
-    private boolean once(String exchange, String routing, Message message) throws InterruptedException {
+    private Outcome once(String exchange, String routing, Message message) throws InterruptedException {
         try {
             var pending = publications.submit(() -> {
                 var correlation = new CorrelationData(UUID.randomUUID().toString());
                 rabbit.send(exchange, routing, message, correlation);
                 var confirm = correlation.getFuture().get(timeoutMs, TimeUnit.MILLISECONDS);
                 // Spring AMQP populates the return before completing the correlated confirm.
-                return confirm.isAck() && correlation.getReturned() == null;
+                if (correlation.getReturned() != null) return Outcome.UNROUTABLE;
+                return confirm.isAck() ? Outcome.CONFIRMED : Outcome.RETRYABLE;
             });
             try {
                 return pending.get(timeoutMs, TimeUnit.MILLISECONDS);
@@ -47,7 +51,7 @@ public final class ConfirmedPublisher implements AutoCloseable {
                 pending.cancel(true);
             }
         } catch (ExecutionException | TimeoutException | java.util.concurrent.RejectedExecutionException unavailable) {
-            return false;
+            return Outcome.RETRYABLE;
         }
     }
 

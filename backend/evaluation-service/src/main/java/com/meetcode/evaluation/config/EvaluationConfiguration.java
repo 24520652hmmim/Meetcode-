@@ -12,6 +12,7 @@ import com.meetcode.evaluation.worker.EvaluationWorker;
 import com.meetcode.evaluation.worker.WorkerControl;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.amqp.core.AcknowledgeMode;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.amqp.rabbit.annotation.EnableRabbit;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
@@ -43,8 +44,9 @@ public class EvaluationConfiguration {
     @EnableRabbit
     static class Enabled {
         @Bean
-        DockerSandbox dockerSandbox(EvaluationSettings settings, MeterRegistry meters) {
-            return new DockerSandbox(settings, meters);
+        DockerSandbox dockerSandbox(EvaluationSettings settings, MeterRegistry meters,
+                                    @Value("${evaluation.host-lock-file:}") String lockFile) {
+            return new DockerSandbox(settings, meters, lockFile);
         }
 
         @Bean
@@ -81,7 +83,8 @@ public class EvaluationConfiguration {
             factory.setMissingQueuesFatal(true);
             factory.setContainerCustomizer(container -> {
                 container.setForceStop(true);
-                container.setShutdownTimeout(15000);
+                container.setShutdownTimeout(settings.maxJobDurationMs()
+                        + 12L * settings.dockerActionTimeoutMs() + 9L * settings.confirmTimeoutMs() + 1000);
             });
             return factory;
         }
