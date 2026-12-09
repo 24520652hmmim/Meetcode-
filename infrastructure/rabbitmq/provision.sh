@@ -56,7 +56,7 @@ provision_user "$RABBITMQ_APP_USER" RABBITMQ_APP_PASSWORD '.*' '.*' '.*'
 echo 'RabbitMQ scoped application access provisioned'
 
 failure='RabbitMQ topology/ACL provisioning failed; existing queues were preserved'
-for exchange in submission.events evaluation.events meetcode.dlx evaluation.quarantine; do
+for exchange in submission.events evaluation.events meetcode.dlx evaluation.quarantine battle.events; do
     call PUT "exchanges/$vhost/$exchange" --data-binary \
         '{"type":"topic","durable":true,"auto_delete":false,"internal":false,"arguments":{}}' >/dev/null
 done
@@ -70,6 +70,8 @@ for queue in evaluation.requested.v1 recommendation.graded.v1 battle.graded.v1 s
     declare_queue "$queue" '{}'
 done
 declare_queue evaluation.requested.quarantine.v1 '{"x-queue-type":"quorum"}'
+declare_queue battle.graded.dlq.v1 '{"x-queue-type":"quorum"}'
+declare_queue battle.finalized.audit.v1 '{"x-message-ttl":604800000}'
 declare_queue submission.evaluation.v1 '{"x-dead-letter-exchange":"meetcode.dlx","x-dead-letter-routing-key":"submission.evaluation.failed.v1"}'
 
 bind() {
@@ -83,6 +85,10 @@ bind submission.events recommendation.graded.v1 submission.graded.v1
 bind submission.events battle.graded.v1 submission.graded.v1
 bind meetcode.dlx submission.evaluation.dlq.v1 submission.evaluation.failed.v1
 bind evaluation.quarantine evaluation.requested.quarantine.v1 evaluation.requested.failed.v1
+bind meetcode.dlx battle.graded.dlq.v1 battle.graded.failed.v1
+bind battle.events battle.finalized.audit.v1 battle.finalized.v1
+call PUT "policies/$vhost/battle-graded-dead-letter" --data-binary \
+    '{"pattern":"^battle[.]graded[.]v1$","apply-to":"queues","definition":{"dead-letter-exchange":"meetcode.dlx","dead-letter-routing-key":"battle.graded.failed.v1"},"priority":0}' >/dev/null
 
 scoped_user() {
     local name_key="RABBITMQ_${1}_USER" password_key="RABBITMQ_${1}_PASSWORD"
@@ -90,6 +96,6 @@ scoped_user() {
 }
 scoped_user SUBMISSION '^submission[.]events$' '^submission[.]evaluation[.]v1$'
 scoped_user EVALUATION '^evaluation[.](events|quarantine)$' '^evaluation[.]requested[.]v1$'
-scoped_user BATTLE '^$' '^battle[.]graded[.]v1$'
+scoped_user BATTLE '^battle[.]events$' '^battle[.]graded[.]v1$'
 scoped_user RECOMMENDATION '^$' '^recommendation[.]graded[.]v1$'
 echo 'RabbitMQ durable topology and scoped runtime broker users provisioned'

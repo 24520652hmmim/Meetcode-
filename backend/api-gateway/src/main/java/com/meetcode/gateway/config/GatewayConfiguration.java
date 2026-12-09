@@ -56,4 +56,14 @@ public class GatewayConfiguration {
         return routes.build();
     }
 
+    @Bean
+    RouteLocator battleRoutes(RouteLocatorBuilder builder, Environment environment) {
+        var routes = builder.routes();
+        if (environment.getProperty("BATTLE_ROUTES_ENABLED", Boolean.class, false)) {
+            routes.route("battle-phase07", predicate -> predicate.predicate(exchange -> BattleRoutePolicy.owns(
+                    exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value()))
+                    .uri(environment.getProperty("BATTLE_SERVICE_URL", "http://127.0.0.1:8085")));
+        }
+        return routes.build();
+    }
 }

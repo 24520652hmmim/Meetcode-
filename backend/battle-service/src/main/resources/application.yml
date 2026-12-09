@@ -7,6 +7,10 @@ server:
 spring:
   application:
     name: battle-service
+  task:
+    scheduling:
+      pool:
+        size: 3
   jackson:
     default-property-inclusion: non_null
 management:
@@ -61,13 +65,18 @@ spring:
     password: ${RABBITMQ_BATTLE_PASSWORD}
     connection-timeout: 3s
     requested-heartbeat: 10s
+    dynamic: false
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
-  paths-to-match: /api/v1/system/**
+  paths-to-match: /api/v1/system/**,/api/v1/battles/**,/api/v1/matchmaking
 
 ---
 meetcode:
@@ -78,3 +87,18 @@ meetcode:
     key-id: ${AUTH_JWT_KEY_ID}
     access-ttl-seconds: ${AUTH_ACCESS_TTL_SECONDS:900}
     clock-skew-seconds: ${AUTH_CLOCK_SKEW_SECONDS:30}
+  battle:
+    enabled: ${BATTLE_ENABLED:false}
+    user-url: ${BATTLE_USER_URL:http://127.0.0.1:8081}
+    problem-url: ${BATTLE_PROBLEM_URL:http://127.0.0.1:8082}
+    submission-url: ${BATTLE_SUBMISSION_URL:http://127.0.0.1:8083}
+    submission-token: ${BATTLE_SUBMISSION_CALLER_TOKEN:}
+    submission-token-hash: ${BATTLE_SUBMISSION_CALLER_TOKEN_HASH:}
+    room-seconds: ${BATTLE_ROOM_SECONDS:300}
+    duration-seconds: ${BATTLE_DURATION_SECONDS:900}
+    settlement-seconds: ${BATTLE_SETTLEMENT_SECONDS:1800}
+    initial-range: ${BATTLE_INITIAL_RANGE:50}
+    range-step: ${BATTLE_RANGE_STEP:50}
+    expand-every-seconds: ${BATTLE_EXPAND_EVERY_SECONDS:15}
+    max-range: ${BATTLE_MAX_RANGE:500}
+    max-wait-seconds: ${BATTLE_MAX_WAIT_SECONDS:300}

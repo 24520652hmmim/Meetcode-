@@ -1,4 +1,5 @@
 package com.meetcode.gateway.security;
+import com.meetcode.gateway.config.BattleRoutePolicy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meetcode.common.*;
@@ -88,6 +89,10 @@ public class GatewaySecurityConfiguration {
         boolean submissionEnabled=environment.getProperty("SUBMISSION_ROUTES_ENABLED",Boolean.class,false);
         ServerWebExchangeMatcher submissionProtected=exchange -> submissionEnabled && SubmissionRoutePolicy.owns(exchange.getRequest().getMethod().name(),exchange.getRequest().getPath().value())
                 ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
+        boolean battleEnabled = environment.getProperty("BATTLE_ROUTES_ENABLED", Boolean.class, false);
+        ServerWebExchangeMatcher battleProtected = exchange -> battleEnabled && BattleRoutePolicy.owns(
+                exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value())
+                ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
         var roles = new JwtAuthenticationConverter();
         roles.setJwtGrantedAuthoritiesConverter(jwt -> JwtVerification.roles(jwt).stream()
                 .map(SimpleGrantedAuthority::new).map(org.springframework.security.core.GrantedAuthority.class::cast).toList());
@@ -104,6 +109,7 @@ public class GatewaySecurityConfiguration {
             if (local) auth.pathMatchers(HttpMethod.GET, "/api/v1/system/user/ping", "/api/v1/system/problem/ping",
                     "/api/v1/system/submission/ping", "/api/v1/system/battle/ping", "/api/v1/system/recommendation/ping").permitAll();
             auth.matchers(submissionProtected).hasAnyRole("USER","ADMIN");
+            auth.matchers(battleProtected).hasAnyRole("USER", "ADMIN");
             auth.matchers(problemPublic).permitAll();
             auth.matchers(problemAdmin).hasRole("ADMIN");
             auth.matchers(publicAuth).permitAll();
