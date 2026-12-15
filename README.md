@@ -68,7 +68,9 @@ To run all seven backend processes, also start these three in separate terminals
 ./scripts/run-service.sh recommendation-service
 ```
 
-They listen on `8084`, `8085` and `8086` respectively. Battle and Recommendation are service skeletons. With the default `EVALUATION_ENABLED=false`, Evaluation starts its management endpoint only. To consume and judge submissions, follow [Real evaluation](#real-evaluation).
+They listen on `8084`, `8085` and `8086` respectively. Battle rooms and matchmaking are opt-in. Follow the [Phase 07 setup](docs/phase-07/BATTLE_AND_MATCHMAKING.md) to provision the machine credentials and enable the API. With the default `EVALUATION_ENABLED=false`, Evaluation starts its management endpoint only. To consume and judge submissions, follow [Real evaluation](#real-evaluation).
+
+For battle start and private submission status updates over STOMP, follow the [Phase 08 WebSocket setup](docs/phase-08/BATTLE_REALTIME.md).
 
 Verify that the Gateway is ready and the Problem API returns a successful response:
 

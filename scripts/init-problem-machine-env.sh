@@ -15,7 +15,7 @@ for caller in submission evaluation recommendation; do
     digest=$(printf '%s' "$raw" | sha256)
     update_env problem-service "$key" "$digest"
     case "$caller" in
-        submission|evaluation) update_env "$caller-service" "${prefix}_PROBLEM_SERVICE_TOKEN" "$raw" ;;
+        submission|evaluation|recommendation) update_env "$caller-service" "${prefix}_PROBLEM_SERVICE_TOKEN" "$raw" ;;
     esac
 done
 echo 'Problem caller hashes and caller-owned secrets configured. No raw credentials printed.'

@@ -95,9 +95,26 @@ public class ProblemQueryService {
         if(!difficulties.isEmpty()) criteria.and("publicSummary.difficulty").in(difficulties);
         Query query=Query.query(criteria).with(Sort.by(Sort.Order.desc("publishedAt"),Sort.Order.asc("_id")));
         long total=store.count(query); var items=store.list(query.skip((long)request.page()*request.size()).limit(request.size())).stream()
-                .map(p -> new Candidate(p.id(),p.publishedVersion(),p.publicSummary().title(),p.publicSummary().difficulty(),p.publicSummary().skillIds(),p.publicSummary().languages(),p.publishedAt())).toList();
+                .filter(ProblemQueryService::published).map(ProblemQueryService::candidate).toList();
         String canonical=skills+"|"+difficulties+"|"+request.page()+"|"+request.size()+"|"+items.stream().map(i -> i.problemId()+":"+i.problemVersion()).toList();
         var metadata=com.meetcode.common.PageMetadata.of(request.page(),request.size(),total);
         return new CandidatePage(items,metadata.page(),metadata.size(),metadata.totalElements(),metadata.totalPages(),metadata.hasNext(),metadata.hasPrevious(),ArtifactStorage.checksum(canonical.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    public List<Candidate> validateCandidates(List<UUID> ids) {
+        Query query = Query.query(Criteria.where("_id").in(ids.stream().map(UUID::toString).toList())
+                .and("lifecycle").is(Lifecycle.PUBLISHED));
+        return store.list(query.limit(50)).stream().filter(ProblemQueryService::published)
+                .map(ProblemQueryService::candidate).toList();
+    }
+
+    private static boolean published(Problem problem) {
+        return problem.publishedVersion() != null && problem.publicSummary() != null
+                && problem.committedVersions().contains(problem.publishedVersion());
+    }
+
+    private static Candidate candidate(Problem p) {
+        return new Candidate(p.id(), p.publishedVersion(), p.publicSummary().title(), p.publicSummary().difficulty(),
+                p.publicSummary().skillIds(), p.publicSummary().languages(), p.publishedAt());
     }
 }

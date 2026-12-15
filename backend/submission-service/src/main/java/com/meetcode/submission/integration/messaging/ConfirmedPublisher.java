@@ -1,5 +1,6 @@
 package com.meetcode.submission.integration.messaging;
 
+import com.meetcode.common.BattleSubmissionStatusHint;
 import com.meetcode.submission.config.SubmissionSettings;
 import com.meetcode.submission.outbox.OutboxRepository.Claim;
 import java.nio.charset.StandardCharsets;
@@ -14,7 +15,8 @@ public class ConfirmedPublisher {
     private final RabbitTemplate rabbit;private final SubmissionSettings settings;
     public ConfirmedPublisher(RabbitTemplate rabbit,SubmissionSettings settings) { this.rabbit=rabbit;this.settings=settings; }
     public void send(Claim row) throws Exception {
-        if(!row.type().equals(row.routingKey()) || !java.util.Set.of(Events.REQUESTED,Events.GRADED).contains(row.type())) throw new IllegalStateException("Invalid outbox contract");
+        if(!row.type().equals(row.routingKey()) || (!java.util.Set.of(Events.REQUESTED,Events.GRADED).contains(row.type())
+                && !BattleSubmissionStatusHint.ROUTES.contains(row.type()))) throw new IllegalStateException("Invalid outbox contract");
         byte[] bytes=row.payload().getBytes(StandardCharsets.UTF_8);
         if(bytes.length>settings.maxEventBytes()) throw new IllegalStateException("Event exceeds configured size");
         var properties=new MessageProperties();properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);

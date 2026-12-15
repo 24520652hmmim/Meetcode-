@@ -35,8 +35,9 @@ public class SubmissionSecurityConfiguration {
     SecurityFilterChain machineSecurity(HttpSecurity http,SubmissionSettings settings,SecurityResponses errors,Environment environment) throws Exception {
         http.securityMatcher("/internal/**");base(http,errors);boolean local=environment.acceptsProfiles(Profiles.of("local","test"));
         if(!local) http.requiresChannel(channel -> channel.anyRequest().requiresSecure());
-        http.addFilterBefore(new EvaluationMachineFilter(settings,errors,!local),AnonymousAuthenticationFilter.class);
-        http.authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET,"/internal/v1/submissions/*/execution-data").hasAuthority("SERVICE_evaluation").anyRequest().denyAll());
+        http.addFilterBefore(new EvaluationMachineFilter(settings,errors,!local,environment.getProperty("SUBMISSION_BATTLE_CALLER_TOKEN_HASH","")),AnonymousAuthenticationFilter.class);
+        http.authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET,"/internal/v1/submissions/*/execution-data").hasAuthority("SERVICE_evaluation")
+                .requestMatchers(HttpMethod.GET,"/internal/v1/battle-submissions/*","/internal/v1/battle-submissions/battles/*").hasAuthority("SERVICE_battle").anyRequest().denyAll());
         return http.build();
     }
     @Bean @Order(1)

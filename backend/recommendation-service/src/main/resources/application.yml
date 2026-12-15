@@ -13,7 +13,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: ${RECOMMENDATION_ACTUATOR_EXPOSURE:health}
   endpoint:
     health:
       show-details: never
@@ -24,6 +24,11 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db,redis,rabbit
+  metrics:
+    distribution:
+      percentiles:
+        meetcode.recommendation.generation: 0.5,0.95,0.99
+        meetcode.recommendation.gemini.latency: 0.5,0.95,0.99
 ---
 spring:
   datasource:
@@ -61,16 +66,28 @@ spring:
     password: ${RABBITMQ_RECOMMENDATION_PASSWORD}
     connection-timeout: 3s
     requested-heartbeat: 10s
+    dynamic: false
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
-  paths-to-match: /api/v1/system/**
+  paths-to-match: /api/v1/system/**,/api/v1/users/me/skills,/api/v1/users/me/recommendations/**
 
 ---
 meetcode:
+  recommendation:
+    enabled: ${RECOMMENDATION_ENABLED:false}
+    problem-url: ${RECOMMENDATION_PROBLEM_SERVICE_URL:http://127.0.0.1:8082}
+    problem-token: ${RECOMMENDATION_PROBLEM_SERVICE_TOKEN:}
+    gemini-enabled: ${RECOMMENDATION_GEMINI_ENABLED:false}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    refreshes-per-day: ${RECOMMENDATION_REFRESHES_PER_DAY:5}
+    model-calls-per-day: ${RECOMMENDATION_MODEL_CALLS_PER_DAY:100}
+    input-micros-per-million: ${GEMINI_INPUT_MICROS_PER_MILLION:0}
+    output-micros-per-million: ${GEMINI_OUTPUT_MICROS_PER_MILLION:0}
   jwt:
     issuer: ${AUTH_JWT_ISSUER}
     audience: ${AUTH_JWT_AUDIENCE}

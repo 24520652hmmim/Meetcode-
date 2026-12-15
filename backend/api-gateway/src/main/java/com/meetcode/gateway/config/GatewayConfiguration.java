@@ -1,5 +1,6 @@
 package com.meetcode.gateway.config;
 
+import java.net.URI;
 import java.util.*;
 import org.springframework.cloud.gateway.route.*;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
@@ -56,4 +57,38 @@ public class GatewayConfiguration {
         return routes.build();
     }
 
+    @Bean
+    RouteLocator battleRoutes(RouteLocatorBuilder builder, Environment environment) {
+        var routes = builder.routes();
+        if (environment.getProperty("BATTLE_ROUTES_ENABLED", Boolean.class, false)) {
+            String upstream = environment.getProperty("BATTLE_SERVICE_URL", "http://127.0.0.1:8085");
+            routes.route("battle-phase07", predicate -> predicate.predicate(exchange -> BattleRoutePolicy.owns(
+                    exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value()))
+                    .uri(upstream));
+            if (environment.getProperty("BATTLE_REALTIME_ROUTES_ENABLED", Boolean.class, false)) {
+                routes.route("battle-socket-ticket", predicate -> predicate.path(BattleRoutePolicy.SOCKET_TICKET)
+                        .and().method("POST").uri(upstream));
+                String scheme = switch (URI.create(upstream).getScheme()) {
+                    case "http" -> "ws";
+                    case "https" -> "wss";
+                    default -> throw new IllegalArgumentException("Invalid Battle Service URL scheme");
+                };
+                routes.route("battle-socket", predicate -> predicate.path(BattleRoutePolicy.SOCKET).and().method("GET")
+                        .and().header("Upgrade", "(?i)websocket")
+                        .and().predicate(exchange -> BattleRoutePolicy.socketProtocols(exchange.getRequest().getHeaders()))
+                        .uri(scheme + upstream.substring(upstream.indexOf(':'))));
+            }
+        }
+        return routes.build();
+    }
+
+    @Bean RouteLocator recommendationRoutes(RouteLocatorBuilder builder, Environment environment) {
+        var routes = builder.routes();
+        if (environment.getProperty("RECOMMENDATION_ROUTES_ENABLED", Boolean.class, false)) {
+            routes.route("recommendation-phase13", predicate -> predicate.predicate(exchange -> RecommendationRoutePolicy.owns(
+                    exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value()))
+                    .uri(environment.getProperty("RECOMMENDATION_SERVICE_URL", "http://127.0.0.1:8086")));
+        }
+        return routes.build();
+    }
 }

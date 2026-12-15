@@ -13,3 +13,9 @@ databaseChangeLog:
       rollback:
         - sql:
             sql: "SELECT 1"
+  - include:
+      file: changes/002-battles.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/003-optional-battle-language.sql
+      relativeToChangelogFile: true

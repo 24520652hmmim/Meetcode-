@@ -60,6 +60,9 @@ class SubmissionPipelineIT {
     @Autowired SubmissionService submissions;@Autowired SubmissionRepository repository;
     @Autowired OutboxRepository outbox;@Autowired ConfirmedPublisher publisher;@Autowired EvaluationProtocol protocol;@Autowired EvaluationResultService results;
     @org.springframework.test.context.bean.override.mockito.MockitoBean ProblemMetadataClient metadata;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.meetcode.submission.integration.battle.BattleAdmissionClient battleAdmission;
+    @Autowired BattleSubmissionLedger battleLedger;
     private static final String PROBLEM=UUID.randomUUID().toString();
     @BeforeEach void metadata() throws Exception {
         for(String table:List.of("test_case_results","submission_results","processed_messages","outbox_events","submission_idempotency","submission_rate_limits","submissions")) jdbc.update("DELETE FROM app."+table);
@@ -259,5 +262,64 @@ class SubmissionPipelineIT {
         assertThat(submissions.create(user, source, "first", UUID.randomUUID()).submissionId())
                 .isEqualTo(accepted.submissionId());
     }
+    @Test void concurrentBattleSubmissionsUseThePinnedVersionAndTheServerClosesAdmission() throws Exception {
+        UUID battle = UUID.randomUUID();
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        var request = new Create(PROBLEM, Language.PYTHON, "print(1)", battle);
+        var pinned = new com.meetcode.common.BattleContract.Problem(PROBLEM, 2, "Fixture", "EASY",
+                List.of("math"), List.of("PYTHON"), 1000, 256, "Fixture statement", "");
+        Instant deadline = Instant.now().plusSeconds(30);
+        when(battleAdmission.authorize(a, request)).thenReturn(
+                new com.meetcode.common.BattleContract.Admission(battle, a, deadline, pinned));
+        when(battleAdmission.authorize(b, request)).thenReturn(
+                new com.meetcode.common.BattleContract.Admission(battle, b, deadline, pinned));
+        UUID gradedId;
+        UUID pendingId;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var gate = new CountDownLatch(1);
+            var first = executor.submit(() -> { gate.await(); return submissions.create(a, request, "first", UUID.randomUUID()); });
+            var second = executor.submit(() -> { gate.await(); return submissions.create(b, request, "second", UUID.randomUUID()); });
+            gate.countDown();
+            var firstAccepted = first.get(10, TimeUnit.SECONDS);
+            var secondAccepted = second.get(10, TimeUnit.SECONDS);
+            gradedId = firstAccepted.submissionId();
+            pendingId = secondAccepted.submissionId();
+            for (var accepted : List.of(firstAccepted, secondAccepted)) {
+                assertThat(accepted.problemVersion()).isEqualTo(2);
+                assertThat(repository.find(accepted.submissionId(), false).orElseThrow().battleId()).isEqualTo(battle);
+            }
+        }
+        verify(metadata, never()).resolve(PROBLEM);
+        assertThat(battleLedger.snapshot(battle, deadline).sealed()).isFalse();
+
+        var graded = repository.find(gradedId, false).orElseThrow();
+        var completed = new Completed(1, UUID.randomUUID(), UUID.randomUUID(), gradedId, graded.attemptId(),
+                Status.ACCEPTED, 1, 1, 80L, 2048L, Instant.now(), null, List.of());
+        var delivery = new EvaluationProtocol.Delivery(Events.COMPLETED, completed.eventId(), completed.correlationId(),
+                gradedId, graded.attemptId(), completed, protocol.fingerprint(List.of(Events.COMPLETED, completed)));
+        assertThat(results.apply(delivery)).isEqualTo(EvaluationResultService.Outcome.COMPLETED);
+        var canonical = battleLedger.job(gradedId).orElseThrow();
+        assertThat(canonical.executionTimeMs()).isEqualTo(80L);
+        assertThat(canonical.memoryUsedKb()).isEqualTo(2048L);
+        var fixtureCutoff = jdbc.queryForObject("SELECT clock_timestamp()", java.sql.Timestamp.class).toInstant();
+        var snapshot = battleLedger.snapshot(battle, fixtureCutoff);
+        assertThat(snapshot.sealed()).isTrue();
+        assertThat(snapshot.jobs()).contains(canonical).anySatisfy(job -> {
+            assertThat(job.id()).isEqualTo(pendingId);
+            assertThat(job.executionTimeMs()).isNull();
+            assertThat(job.memoryUsedKb()).isNull();
+        });
+
+        UUID closed = UUID.randomUUID();
+        var late = new Create(PROBLEM, Language.PYTHON, "print(1)", closed);
+        Instant expired = Instant.now().minusSeconds(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        when(battleAdmission.authorize(a, late)).thenReturn(
+                new com.meetcode.common.BattleContract.Admission(closed, a, expired, pinned));
+        assertThat(battleLedger.snapshot(closed, expired).sealed()).isTrue();
+        assertThatThrownBy(() -> submissions.create(a, late, "late", UUID.randomUUID()))
+                .isInstanceOf(com.meetcode.submission.exception.ApiException.class)
+                .hasMessage("Battle is closed for submissions");
+    }
+
     @AfterAll static void cleanup() throws Exception { Files.deleteIfExists(PUBLIC); }
 }
