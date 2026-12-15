@@ -89,6 +89,7 @@ meetcode:
     clock-skew-seconds: ${AUTH_CLOCK_SKEW_SECONDS:30}
   battle:
     enabled: ${BATTLE_ENABLED:false}
+    realtime-enabled: ${BATTLE_REALTIME_ENABLED:false}
     user-url: ${BATTLE_USER_URL:http://127.0.0.1:8081}
     problem-url: ${BATTLE_PROBLEM_URL:http://127.0.0.1:8082}
     submission-url: ${BATTLE_SUBMISSION_URL:http://127.0.0.1:8083}

@@ -90,6 +90,7 @@ public class GatewaySecurityConfiguration {
         ServerWebExchangeMatcher submissionProtected=exchange -> submissionEnabled && SubmissionRoutePolicy.owns(exchange.getRequest().getMethod().name(),exchange.getRequest().getPath().value())
                 ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
         boolean battleEnabled = environment.getProperty("BATTLE_ROUTES_ENABLED", Boolean.class, false);
+        boolean battleRealtime = battleEnabled && environment.getProperty("BATTLE_REALTIME_ROUTES_ENABLED", Boolean.class, false);
         ServerWebExchangeMatcher battleProtected = exchange -> battleEnabled && BattleRoutePolicy.owns(
                 exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value())
                 ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
@@ -110,6 +111,10 @@ public class GatewaySecurityConfiguration {
                     "/api/v1/system/submission/ping", "/api/v1/system/battle/ping", "/api/v1/system/recommendation/ping").permitAll();
             auth.matchers(submissionProtected).hasAnyRole("USER","ADMIN");
             auth.matchers(battleProtected).hasAnyRole("USER", "ADMIN");
+            if (battleRealtime) {
+                auth.pathMatchers(HttpMethod.POST, BattleRoutePolicy.SOCKET_TICKET).hasAnyRole("USER", "ADMIN");
+                auth.pathMatchers(HttpMethod.GET, BattleRoutePolicy.SOCKET).permitAll();
+            }
             auth.matchers(problemPublic).permitAll();
             auth.matchers(problemAdmin).hasRole("ADMIN");
             auth.matchers(publicAuth).permitAll();

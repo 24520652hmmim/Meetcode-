@@ -7,6 +7,8 @@ import com.meetcode.battle.exception.ApiException;
 import com.meetcode.battle.matching.MatchQueue;
 import com.meetcode.battle.matching.MatchQueue.Reservation;
 import com.meetcode.battle.repository.BattleStore;
+import com.meetcode.battle.realtime.BattleStarted;
+import org.springframework.context.ApplicationEventPublisher;
 import com.meetcode.common.BattleContract.*;
 import com.meetcode.common.PageResponse;
 import org.springframework.stereotype.Service;
@@ -29,11 +31,13 @@ public class BattleService {
     private final BattleStore store;
     private final MatchQueue queue;
     private final BattleSettings settings;
+    private final ApplicationEventPublisher events;
 
-    public BattleService(BattleStore store, MatchQueue queue, BattleSettings settings) {
+    public BattleService(BattleStore store, MatchQueue queue, BattleSettings settings, ApplicationEventPublisher events) {
         this.store = store;
         this.queue = queue;
         this.settings = settings;
+        this.events = events;
     }
 
     @Transactional(timeout = 10)
@@ -62,7 +66,10 @@ public class BattleService {
         requireAvailable(user);
         store.addPlayer(room.id(), user, 2, now);
         store.activate(room.id(), now.plusSeconds(settings.durationSeconds()));
-        return store.view(store.lookup(room.id(), false).orElseThrow());
+        Battle active = store.lookup(room.id(), false).orElseThrow();
+        View view = store.view(active);
+        events.publishEvent(BattleStarted.from(active, view.participantIds()));
+        return view;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 5)
@@ -133,6 +140,7 @@ public class BattleService {
         store.insert(battle, null);
         store.addPlayer(battle.id(), reservation.first().user(), 1, now);
         store.addPlayer(battle.id(), reservation.second().user(), 2, now);
+        events.publishEvent(BattleStarted.from(battle, List.of(reservation.first().user(), reservation.second().user())));
     }
 
     @Transactional(timeout = 10)

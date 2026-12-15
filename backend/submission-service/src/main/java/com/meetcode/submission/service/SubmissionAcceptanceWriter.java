@@ -1,5 +1,6 @@
 package com.meetcode.submission.service;
 
+import com.meetcode.common.BattleSubmissionStatusHint;
 import com.meetcode.submission.config.SubmissionSettings;
 import com.meetcode.submission.domain.*;
 import com.meetcode.submission.domain.SubmissionTypes.Status;
@@ -44,6 +45,7 @@ public class SubmissionAcceptanceWriter {
         var row=new Submission(id,user,metadata.problemId(),metadata.problemVersion(),metadata.difficulty(),metadata.skillIds(),body.language(),body.sourceCode(),sourceHash,body.battleId(),Status.PENDING,attempt,metadata.timeLimitMs(),metadata.memoryLimitMb(),now,null,null,null,now,0);
         submissions.insert(row);submissions.idempotency(user,key,fingerprint,id,now);
         outbox.insert(id,event,correlation,Events.REQUESTED,new Events.Requested(1,event,correlation,id,attempt,metadata.problemId(),metadata.problemVersion(),body.language(),now));
+        outbox.battleStatus(row.battleId(), id, correlation, BattleSubmissionStatusHint.PENDING);
         return new Accepted(id,metadata.problemId(),metadata.problemVersion(),Status.PENDING,now);
     }
 }

@@ -68,6 +68,12 @@ public class BattleStore {
                 UUID.class, battle);
     }
 
+    public boolean isParticipant(UUID battle, UUID user) {
+        return Boolean.TRUE.equals(sql.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM app.battle_participants WHERE battle_id=? AND user_id=?)
+                """, Boolean.class, battle, user));
+    }
+
     public Optional<UUID> activeBattle(UUID user) {
         return sql.queryForList("SELECT battle_id FROM app.battle_participants WHERE user_id=? AND released_at IS NULL",
                 UUID.class, user).stream().findFirst();

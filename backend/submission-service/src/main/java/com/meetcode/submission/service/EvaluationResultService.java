@@ -1,5 +1,6 @@
 package com.meetcode.submission.service;
 
+import com.meetcode.common.BattleSubmissionStatusHint;
 import com.meetcode.submission.domain.SubmissionTypes.*;
 import com.meetcode.submission.integration.messaging.*;
 import com.meetcode.submission.integration.messaging.Events.*;
@@ -41,6 +42,7 @@ public class EvaluationResultService {
             else {
                 jdbc.update("UPDATE app.submissions SET status='RUNNING',started_at=coalesce(started_at,?),updated_at=?,row_version=row_version+1 WHERE id=?",
                         Timestamp.from(clock.instant()),Timestamp.from(clock.instant()),row.id());outcome=Outcome.STARTED;
+                outbox.battleStatus(row.battleId(), row.id(), started.correlationId(), BattleSubmissionStatusHint.RUNNING);
             }
         } else {
             Completed completed=(Completed)delivery.event();
@@ -56,6 +58,7 @@ public class EvaluationResultService {
                 for(var item:completed.caseResults()) jdbc.update("INSERT INTO app.test_case_results(submission_id,case_index,visibility,verdict,execution_time_ms,memory_used_kb) VALUES(?,?,?,?,?,?)",
                         row.id(),item.caseIndex(),item.visibility().name(),item.verdict().name(),item.executionTimeMs(),item.memoryUsedKb());
                 jdbc.update("UPDATE app.submissions SET status=?,graded_at=?,updated_at=?,row_version=row_version+1 WHERE id=?",completed.verdict().name(),time,time,row.id());
+                outbox.battleStatus(row.battleId(), row.id(), completed.correlationId(), BattleSubmissionStatusHint.COMPLETED);
                 if(completed.verdict().learnerJudged()) {
                     UUID event=UUID.randomUUID();
                     outbox.insert(row.id(),event,delivery.correlationId(),Events.GRADED,new Graded(1,event,row.id(),row.userId(),row.problemId(),row.problemVersion(),completed.verdict(),row.difficulty(),row.skillIds(),row.submittedAt(),now));

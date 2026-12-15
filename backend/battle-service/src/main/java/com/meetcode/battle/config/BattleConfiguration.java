@@ -78,4 +78,17 @@ public class BattleConfiguration {
                             errors.write(req, res, 401, "UNAUTHENTICATED", "Invalid access token")));
         return http.build();
     }
+
+    @Bean @Order(2)
+    SecurityFilterChain battleSocketUpgrade(HttpSecurity http, Environment environment) throws Exception {
+        boolean enabled = environment.getProperty("meetcode.battle.enabled", Boolean.class, false)
+                && environment.getProperty("meetcode.battle.realtime-enabled", Boolean.class, false);
+        http.securityMatcher("/ws/battles").csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> {
+                    if (enabled) auth.requestMatchers(HttpMethod.GET, "/ws/battles").permitAll();
+                    auth.anyRequest().denyAll();
+                });
+        return http.build();
+    }
 }
