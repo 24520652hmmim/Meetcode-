@@ -8,4 +8,4 @@ Initialize independent local files using the project-level scripts, then package
 ./run-local.sh
 ```
 
-Or from project root: `./scripts/run-service.sh recommendation-service`. Shared Maven parent manages versions/build only; runtime remains independent. Private values must never be committed. See [environment layout](../../docs/ENVIRONMENT_LAYOUT.md) for infrastructure provisioning, per-service credentials and migration of an old aggregate env. No runtime verification is claimed.
+Or from the project root: `./scripts/run-service.sh recommendation-service`. See the [Phase 13 setup, API and rollout guide](../../docs/phase-13/RECOMMENDATIONS.md) for local flags, Gemini configuration, grading replay and runtime verification. The [environment layout](../../docs/ENVIRONMENT_LAYOUT.md) describes the service-owned files and infrastructure credentials.

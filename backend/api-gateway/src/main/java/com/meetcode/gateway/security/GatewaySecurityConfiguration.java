@@ -6,6 +6,7 @@ import com.meetcode.common.*;
 import com.meetcode.gateway.config.UserRoutePolicy;
 import com.meetcode.gateway.config.ProblemRoutePolicy;
 import com.meetcode.gateway.config.SubmissionRoutePolicy;
+import com.meetcode.gateway.config.RecommendationRoutePolicy;
 import com.meetcode.security.jwt.*;
 import java.time.Clock;
 import java.util.*;
@@ -90,6 +91,10 @@ public class GatewaySecurityConfiguration {
         ServerWebExchangeMatcher submissionProtected=exchange -> submissionEnabled && SubmissionRoutePolicy.owns(exchange.getRequest().getMethod().name(),exchange.getRequest().getPath().value())
                 ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
         boolean battleEnabled = environment.getProperty("BATTLE_ROUTES_ENABLED", Boolean.class, false);
+        boolean recommendationEnabled = environment.getProperty("RECOMMENDATION_ROUTES_ENABLED", Boolean.class, false);
+        ServerWebExchangeMatcher recommendationProtected = exchange -> recommendationEnabled && RecommendationRoutePolicy.owns(
+                exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value())
+                ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
         boolean battleRealtime = battleEnabled && environment.getProperty("BATTLE_REALTIME_ROUTES_ENABLED", Boolean.class, false);
         ServerWebExchangeMatcher battleProtected = exchange -> battleEnabled && BattleRoutePolicy.owns(
                 exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value())
@@ -111,6 +116,7 @@ public class GatewaySecurityConfiguration {
                     "/api/v1/system/submission/ping", "/api/v1/system/battle/ping", "/api/v1/system/recommendation/ping").permitAll();
             auth.matchers(submissionProtected).hasAnyRole("USER","ADMIN");
             auth.matchers(battleProtected).hasAnyRole("USER", "ADMIN");
+            auth.matchers(recommendationProtected).hasAnyRole("USER", "ADMIN");
             if (battleRealtime) {
                 auth.pathMatchers(HttpMethod.POST, BattleRoutePolicy.SOCKET_TICKET).hasAnyRole("USER", "ADMIN");
                 auth.pathMatchers(HttpMethod.GET, BattleRoutePolicy.SOCKET).permitAll();

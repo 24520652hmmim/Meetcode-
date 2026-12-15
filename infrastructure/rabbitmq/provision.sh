@@ -71,6 +71,7 @@ for queue in evaluation.requested.v1 recommendation.graded.v1 battle.graded.v1 s
 done
 declare_queue evaluation.requested.quarantine.v1 '{"x-queue-type":"quorum"}'
 declare_queue battle.graded.dlq.v1 '{"x-queue-type":"quorum"}'
+declare_queue recommendation.graded.dlq.v1 '{"x-queue-type":"quorum"}'
 declare_queue battle.submission-status.v1 '{}'
 declare_queue battle.submission-status.dlq.v1 '{"x-queue-type":"quorum","x-message-ttl":604800000}'
 declare_queue battle.finalized.audit.v1 '{"x-message-ttl":604800000}'
@@ -91,10 +92,13 @@ done
 bind meetcode.dlx submission.evaluation.dlq.v1 submission.evaluation.failed.v1
 bind evaluation.quarantine evaluation.requested.quarantine.v1 evaluation.requested.failed.v1
 bind meetcode.dlx battle.graded.dlq.v1 battle.graded.failed.v1
+bind meetcode.dlx recommendation.graded.dlq.v1 recommendation.graded.failed.v1
 bind meetcode.dlx battle.submission-status.dlq.v1 battle.submission-status.failed.v1
 bind battle.events battle.finalized.audit.v1 battle.finalized.v1
 call PUT "policies/$vhost/battle-graded-dead-letter" --data-binary \
     '{"pattern":"^battle[.]graded[.]v1$","apply-to":"queues","definition":{"dead-letter-exchange":"meetcode.dlx","dead-letter-routing-key":"battle.graded.failed.v1"},"priority":0}' >/dev/null
+call PUT "policies/$vhost/recommendation-graded-dead-letter" --data-binary \
+    '{"pattern":"^recommendation[.]graded[.]v1$","apply-to":"queues","definition":{"dead-letter-exchange":"meetcode.dlx","dead-letter-routing-key":"recommendation.graded.failed.v1"},"priority":0}' >/dev/null
 call PUT "policies/$vhost/battle-submission-status-dead-letter" --data-binary \
     '{"pattern":"^battle[.]submission-status[.]v1$","apply-to":"queues","definition":{"dead-letter-exchange":"meetcode.dlx","dead-letter-routing-key":"battle.submission-status.failed.v1"},"priority":0}' >/dev/null
 

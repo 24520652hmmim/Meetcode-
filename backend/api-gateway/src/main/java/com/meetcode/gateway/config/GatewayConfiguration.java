@@ -81,4 +81,14 @@ public class GatewayConfiguration {
         }
         return routes.build();
     }
+
+    @Bean RouteLocator recommendationRoutes(RouteLocatorBuilder builder, Environment environment) {
+        var routes = builder.routes();
+        if (environment.getProperty("RECOMMENDATION_ROUTES_ENABLED", Boolean.class, false)) {
+            routes.route("recommendation-phase13", predicate -> predicate.predicate(exchange -> RecommendationRoutePolicy.owns(
+                    exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value()))
+                    .uri(environment.getProperty("RECOMMENDATION_SERVICE_URL", "http://127.0.0.1:8086")));
+        }
+        return routes.build();
+    }
 }

@@ -41,7 +41,8 @@ public class ProblemSecurityConfiguration {
                 .requestMatchers(HttpMethod.GET,"/internal/v1/problems/*/evaluation-data",
                         "/internal/v1/problems/*/versions/*/test-cases/*/input",
                         "/internal/v1/problems/*/versions/*/test-cases/*/output").hasAuthority("SERVICE_evaluation")
-                .requestMatchers(HttpMethod.POST,"/internal/v1/problems/recommendation-candidates").hasAuthority("SERVICE_recommendation")
+                .requestMatchers(HttpMethod.POST,"/internal/v1/problems/recommendation-candidates",
+                        "/internal/v1/problems/recommendation-candidates/validate").hasAuthority("SERVICE_recommendation")
                 .anyRequest().denyAll());
         return http.build();
     }

@@ -36,4 +36,11 @@ public class ProblemInternalController {
     public ApiResponse<CandidatePage> candidates(@Valid @RequestBody Candidates body,HttpServletRequest request) {
         return ApiResponse.ok(queries.candidates(body),ProblemPublicController.requestId(request));
     }
+    public record CandidateIds(@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max=50)
+                               List<@jakarta.validation.constraints.NotNull UUID> problemIds) {}
+
+    @PostMapping("/recommendation-candidates/validate") @PreAuthorize("hasAuthority('SERVICE_recommendation')")
+    public ApiResponse<List<Candidate>> validateCandidates(@Valid @RequestBody CandidateIds body, HttpServletRequest request) {
+        return ApiResponse.ok(queries.validateCandidates(body.problemIds()), ProblemPublicController.requestId(request));
+    }
 }
