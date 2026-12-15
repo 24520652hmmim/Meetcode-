@@ -16,10 +16,16 @@ import java.util.UUID;
 @Service
 public class BattleSubmissionLedger {
     private static final int ATTEMPT_LIMIT = 200;
-    private static final String COLUMNS = "id,battle_id,user_id,problem_id,problem_version,status,submitted_at";
+    private static final String SELECT_JOBS = """
+            SELECT s.id,s.battle_id,s.user_id,s.problem_id,s.problem_version,s.status,s.submitted_at,
+                   result.execution_time_ms,result.memory_used_kb
+            FROM app.submissions s
+            LEFT JOIN app.submission_results result ON result.submission_id=s.id AND result.attempt_id=s.attempt_id
+            """;
     private static final RowMapper<Job> JOB = (row, ignored) -> new Job(row.getObject("id", UUID.class),
             row.getObject("battle_id", UUID.class), row.getObject("user_id", UUID.class), row.getString("problem_id"),
-            row.getLong("problem_version"), row.getString("status"), row.getTimestamp("submitted_at").toInstant());
+            row.getLong("problem_version"), row.getString("status"), row.getTimestamp("submitted_at").toInstant(),
+            row.getObject("execution_time_ms", Long.class), row.getObject("memory_used_kb", Long.class));
 
     private final JdbcTemplate sql;
     public BattleSubmissionLedger(JdbcTemplate sql) { this.sql = sql; }
@@ -51,14 +57,14 @@ public class BattleSubmissionLedger {
                 Timestamp.class, battle).toInstant();
         if (!stored.equals(cutoff))
             throw new ApiException(409, "BATTLE_SNAPSHOT_CONFLICT", "Battle deadline differs from the original snapshot");
-        return new Snapshot(true, sql.query("SELECT " + COLUMNS + " " + """
-                FROM app.submissions WHERE battle_id=? AND submitted_at<?
-                ORDER BY submitted_at,id LIMIT ?
+        return new Snapshot(true, sql.query(SELECT_JOBS + """
+                WHERE s.battle_id=? AND s.submitted_at<?
+                ORDER BY s.submitted_at,s.id LIMIT ?
                 """, JOB, battle, Timestamp.from(stored), ATTEMPT_LIMIT));
     }
 
     public Optional<Job> job(UUID id) {
-        return sql.query("SELECT " + COLUMNS + " FROM app.submissions WHERE id=? AND battle_id IS NOT NULL",
+        return sql.query(SELECT_JOBS + "WHERE s.id=? AND s.battle_id IS NOT NULL",
                 JOB, id).stream().findFirst();
     }
 

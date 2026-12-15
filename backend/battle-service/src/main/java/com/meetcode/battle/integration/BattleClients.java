@@ -3,7 +3,6 @@ package com.meetcode.battle.integration;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meetcode.battle.config.BattleSettings;
-import com.meetcode.battle.domain.Battles.Language;
 import com.meetcode.battle.exception.ApiException;
 import com.meetcode.common.ApiResponse;
 import com.meetcode.common.BattleContract.*;
@@ -67,11 +66,11 @@ public final class BattleClients {
         return profile.rating();
     }
 
-    public Problem select(Language language) {
+    public Problem select() {
         Catalog catalog = get(problem.get().uri(builder -> builder.path("/api/v1/problems")
-                .queryParam("language", language.name()).queryParam("size", 30).build()), Catalog.class, 0);
+                .queryParam("size", 30).build()), Catalog.class, 0);
         if (catalog.items() == null || catalog.items().isEmpty())
-            throw new ApiException(503, "BATTLE_PROBLEM_UNAVAILABLE", "No published problem supports this language");
+            throw new ApiException(503, "BATTLE_PROBLEM_UNAVAILABLE", "No published problem is available");
         int start = ThreadLocalRandom.current().nextInt(catalog.items().size());
         for (int offset = 0; offset < Math.min(3, catalog.items().size()); offset++) {
             var item = catalog.items().get((start + offset) % catalog.items().size());
@@ -80,7 +79,7 @@ public final class BattleClients {
             try { id = UUID.fromString(item.id()); } catch (IllegalArgumentException invalid) { continue; }
             Detail detail = get(problem.get().uri("/api/v1/problems/{id}", id), Detail.class, 404);
             if (detail == null || !item.id().equals(detail.id()) || item.version() != detail.version()
-                    || detail.languages() == null || !detail.languages().contains(language.name())) continue;
+                    || detail.languages() == null || detail.languages().isEmpty()) continue;
             return new Problem(detail.id(), detail.version(), detail.title(), detail.difficulty(),
                     detail.skills().stream().map(Skill::id).toList(), detail.languages(),
                     detail.timeLimitMs(), detail.memoryLimitMb(), detail.statement(), detail.constraints());

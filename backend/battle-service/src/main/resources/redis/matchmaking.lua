@@ -1,20 +1,24 @@
 -- Related keys share a Redis Cluster hash tag. Every reservation changes both users in one script.
-local age, entries, holds, reservations, due = unpack(KEYS)
-local ratings = {PYTHON=KEYS[6], CPP=KEYS[7], JAVA=KEYS[8]}
+local age, entries, holds, reservations, due, rating, python, cpp, java = unpack(KEYS)
+-- Merge the old indexes without changing queue age or dropping existing reservations.
+if redis.call('EXISTS', python, cpp, java) > 0 then
+    redis.call('ZUNIONSTORE', rating, 4, rating, python, cpp, java, 'AGGREGATE', 'MAX')
+    redis.call('DEL', python, cpp, java)
+end
 local op = ARGV[1]
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
 
 local function remove(id)
-    local raw = redis.call('HGET', entries, id)
-    if raw then redis.call('ZREM', ratings[cjson.decode(raw).language], id) end
+    redis.call('ZREM', rating, id)
     redis.call('ZREM', age, id)
     redis.call('HDEL', entries, id)
 end
 
 local function enqueue(player)
+    player.language = nil
     redis.call('HSET', entries, player.user, cjson.encode(player))
-    redis.call('ZADD', ratings[player.language], player.rating, player.user)
+    redis.call('ZADD', rating, player.rating, player.user)
     redis.call('ZADD', age, player.enqueuedAt, player.user)
 end
 
@@ -28,7 +32,7 @@ if op == 'enqueue' then
     if redis.call('HEXISTS', holds, id) == 1 then return 'RESERVED' end
     if redis.call('HEXISTS', entries, id) == 1 then return 'QUEUED' end
     if redis.call('ZCARD', age) >= 10000 then return 'FULL' end
-    enqueue({user=id, rating=tonumber(ARGV[3]), language=ARGV[4], enqueuedAt=now})
+    enqueue({user=id, rating=tonumber(ARGV[3]), enqueuedAt=now})
     return 'QUEUED'
 elseif op == 'status' then
     if redis.call('HEXISTS', holds, ARGV[2]) == 1 then return 'RESERVED' end
@@ -52,14 +56,13 @@ elseif op == 'reserve' then
         if first and now - first.enqueuedAt < maxWait then
             local width = range(first)
             local best, gap
-            local rating = ratings[first.language]
             local candidates = redis.call('ZREVRANGEBYSCORE', rating, first.rating, first.rating-width, 'LIMIT', 0, 51)
             for _,above in ipairs(redis.call('ZRANGEBYSCORE', rating, '(' .. first.rating, first.rating+width, 'LIMIT', 0, 50)) do
                 table.insert(candidates, above)
             end
             for _,candidate in ipairs(candidates) do
                 local other = candidate ~= id and get(candidate) or nil
-                if other and other.language == first.language and now-other.enqueuedAt < maxWait then
+                if other and now-other.enqueuedAt < maxWait then
                     local distance = math.abs(first.rating-other.rating)
                     if distance <= range(other) and (not best or distance < gap
                         or (distance == gap and other.enqueuedAt < best.enqueuedAt)

@@ -53,7 +53,8 @@ public class BattleStore {
         sql.update("""
                 INSERT INTO app.battles(id,state,invitation_hash,language,problem,created_at,expires_at,deadline)
                 VALUES (?,?,?,?,?::jsonb,?,?,?)
-                """, battle.id(), battle.state().name(), invitationHash, battle.language().name(), json(battle.problem()),
+                """, battle.id(), battle.state().name(), invitationHash,
+                battle.language() == null ? null : battle.language().name(), json(battle.problem()),
                 timestamp(battle.createdAt()), timestamp(battle.expiresAt()), timestamp(battle.deadline()));
     }
 
@@ -94,7 +95,7 @@ public class BattleStore {
                 .stream().findFirst().orElse(null);
         var problem = battle.problem();
         return new View(battle.id(), battle.state(), battle.language(), new ProblemView(problem.id(), problem.version(), problem.title(),
-                        problem.statement(), problem.constraints(), problem.timeLimitMs(), problem.memoryLimitMb()),
+                        problem.statement(), problem.constraints(), problem.timeLimitMs(), problem.memoryLimitMb(), problem.languages()),
                 players(battle.id()), battle.createdAt(), battle.expiresAt(), battle.deadline(), battle.finishedAt(), result);
     }
 
@@ -141,8 +142,9 @@ public class BattleStore {
 
     private Battle mapBattle(ResultSet row, int index) throws SQLException {
         try {
+            String language = row.getString("language");
             return new Battle(row.getObject("id", UUID.class), State.valueOf(row.getString("state")),
-                    Language.valueOf(row.getString("language")), mapper.readValue(row.getString("problem"), Problem.class),
+                    language == null ? null : Language.valueOf(language), mapper.readValue(row.getString("problem"), Problem.class),
                     instant(row,"created_at"), instant(row,"expires_at"), instant(row,"deadline"), instant(row,"finished_at"));
         } catch (JsonProcessingException invalid) {
             throw new IllegalStateException("Invalid stored battle problem");

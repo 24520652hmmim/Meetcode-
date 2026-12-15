@@ -33,7 +33,7 @@ public final class BattleJobs {
         var reservation = queue.reserve();
         if (reservation == null) return;
         try {
-            var problem = clients.select(reservation.first().language());
+            var problem = clients.select();
             battles.createMatch(reservation, problem);
             battles.releaseMatch(reservation.id());
         } catch (RuntimeException failure) {

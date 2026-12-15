@@ -37,14 +37,14 @@ public class BattleService {
     }
 
     @Transactional(timeout = 10)
-    public PrivateRoom createRoom(UUID user, Language language, Problem problem) {
+    public PrivateRoom createRoom(UUID user, Problem problem) {
         store.lockUsers(user);
         requireAvailable(user);
         byte[] secret = new byte[24];
         RANDOM.nextBytes(secret);
         String invitation = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
         Instant now = store.now();
-        var room = new Battle(UUID.randomUUID(), State.WAITING, language, problem, now,
+        var room = new Battle(UUID.randomUUID(), State.WAITING, null, problem, now,
                 now.plusSeconds(settings.roomSeconds()), null, null);
         store.insert(room, hash(invitation));
         store.addPlayer(room.id(), user, 1, now);
@@ -76,8 +76,8 @@ public class BattleService {
         var battle = participant(check.userId(), id, false);
         if (battle.state() != State.ACTIVE || !store.now().isBefore(battle.deadline()))
             throw new ApiException(409, "BATTLE_NOT_ACTIVE", "Battle is closed for submissions");
-        if (!battle.problem().id().equals(check.problemId()) || !battle.language().name().equals(check.language()))
-            throw new ApiException(422, "BATTLE_SUBMISSION_MISMATCH", "Problem or language does not match the battle");
+        if (!battle.problem().id().equals(check.problemId()) || !battle.problem().languages().contains(check.language()))
+            throw new ApiException(422, "BATTLE_SUBMISSION_MISMATCH", "Problem or language does not match the battle problem");
         return new Admission(id, check.userId(), battle.deadline(), battle.problem());
     }
 
@@ -98,11 +98,11 @@ public class BattleService {
     }
 
     @Transactional(timeout = 10)
-    public String enqueue(UUID user, int rating, Language language) {
+    public String enqueue(UUID user, int rating) {
         store.lockUsers(user);
         if (store.activeBattle(user).isPresent())
             throw new ApiException(409, "BATTLE_ALREADY_ACTIVE", "An active battle already exists");
-        return queue.enqueue(user, rating, language);
+        return queue.enqueue(user, rating);
     }
 
     @Transactional(timeout = 5)
@@ -128,7 +128,7 @@ public class BattleService {
                 || store.activeBattle(reservation.first().user()).isPresent()
                 || store.activeBattle(reservation.second().user()).isPresent()) return;
         Instant now = store.now();
-        var battle = new Battle(reservation.id(), State.ACTIVE, reservation.first().language(), problem,
+        var battle = new Battle(reservation.id(), State.ACTIVE, null, problem,
                 now, now, now.plusSeconds(settings.durationSeconds()), null);
         store.insert(battle, null);
         store.addPlayer(battle.id(), reservation.first().user(), 1, now);

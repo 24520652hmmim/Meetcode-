@@ -1,9 +1,9 @@
 package com.meetcode.battle.matching;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meetcode.battle.config.BattleSettings;
-import com.meetcode.battle.domain.Battles.Language;
 import com.meetcode.battle.exception.ApiException;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -17,14 +17,16 @@ import java.util.UUID;
 public final class MatchQueue {
     private static final List<String> KEYS = List.of("{meetcode:battle}:age", "{meetcode:battle}:entries",
             "{meetcode:battle}:holds", "{meetcode:battle}:reservations", "{meetcode:battle}:due",
-            "{meetcode:battle}:rating:PYTHON", "{meetcode:battle}:rating:CPP", "{meetcode:battle}:rating:JAVA");
+            "{meetcode:battle}:rating", "{meetcode:battle}:rating:PYTHON", "{meetcode:battle}:rating:CPP",
+            "{meetcode:battle}:rating:JAVA");
     private static final DefaultRedisScript<String> SCRIPT = new DefaultRedisScript<>();
     static {
         SCRIPT.setLocation(new ClassPathResource("redis/matchmaking.lua"));
         SCRIPT.setResultType(String.class);
     }
 
-    public record Player(UUID user, int rating, Language language, long enqueuedAt) {}
+    @JsonIgnoreProperties("language")
+    public record Player(UUID user, int rating, long enqueuedAt) {}
     public record Reservation(UUID id, Player first, Player second) {}
 
     private final StringRedisTemplate redis;
@@ -37,8 +39,8 @@ public final class MatchQueue {
         this.settings = settings;
     }
 
-    public String enqueue(UUID user, int rating, Language language) {
-        String response = run("enqueue", user.toString(), Integer.toString(rating), language.name());
+    public String enqueue(UUID user, int rating) {
+        String response = run("enqueue", user.toString(), Integer.toString(rating));
         if ("FULL".equals(response)) throw new ApiException(503, "MATCH_QUEUE_FULL", "Matchmaking queue is full");
         return response;
     }

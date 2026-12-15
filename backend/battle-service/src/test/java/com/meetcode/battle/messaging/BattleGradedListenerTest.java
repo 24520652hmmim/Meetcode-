@@ -26,7 +26,7 @@ class BattleGradedListenerTest {
 
     @Test void verifiesCanonicalGradeAndCommitsBeforeAck() throws Exception {
         UUID event = UUID.randomUUID(), submission = UUID.randomUUID(), user = UUID.randomUUID();
-        Job job = new Job(submission, UUID.randomUUID(), user, "p", 3, "ACCEPTED", Instant.now());
+        Job job = new Job(submission, UUID.randomUUID(), user, "p", 3, "ACCEPTED", Instant.now(), 80L, 2000L);
         when(submissions.gradedJob(submission)).thenReturn(job);
         listener.consume(message(event, submission, user), channel);
         var order = inOrder(battles, channel);
@@ -37,7 +37,7 @@ class BattleGradedListenerTest {
     @Test void mismatchedVerdictOrParticipantIsRejectedWithoutAck() throws Exception {
         UUID submission = UUID.randomUUID();
         when(submissions.gradedJob(submission)).thenReturn(new Job(submission, UUID.randomUUID(), UUID.randomUUID(),
-                "p", 3, "WRONG_ANSWER", Instant.now()));
+                "p", 3, "WRONG_ANSWER", Instant.now(), null, null));
         assertThatThrownBy(() -> listener.consume(message(UUID.randomUUID(), submission, UUID.randomUUID()), channel))
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class);
         verifyNoInteractions(battles, channel);

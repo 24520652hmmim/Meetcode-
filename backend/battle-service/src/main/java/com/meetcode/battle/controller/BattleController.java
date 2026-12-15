@@ -32,16 +32,15 @@ public class BattleController {
         this.battles = battles;
     }
 
-    public record CreateRoom(@NotNull Language language) {}
     public record JoinRoom(@NotNull @Pattern(regexp = "[A-Za-z0-9_-]{32}") String invitation) {
         @Override public String toString() { return "JoinRoom[invitation redacted]"; }
     }
 
     @PostMapping("/api/v1/battles/rooms")
-    public ResponseEntity<ApiResponse<PrivateRoom>> room(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoom body,
+    public ResponseEntity<ApiResponse<PrivateRoom>> room(@AuthenticationPrincipal Jwt jwt,
                                                            HttpServletRequest request) {
         settings.requireEnabled();
-        var view = battles.createRoom(user(jwt), body.language(), clients.select(body.language()));
+        var view = battles.createRoom(user(jwt), clients.select());
         return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(ApiResponse.ok(view, requestId(request)));
     }
 
@@ -75,12 +74,12 @@ public class BattleController {
     }
 
     @PostMapping("/api/v1/matchmaking")
-    public ApiResponse<QueueView> enqueue(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateRoom body,
+    public ApiResponse<QueueView> enqueue(@AuthenticationPrincipal Jwt jwt,
                                              HttpServletRequest request) {
         settings.requireEnabled();
         UUID user = user(jwt);
         int rating = clients.rating(user, jwt.getTokenValue());
-        return ApiResponse.ok(new QueueView(battles.enqueue(user, rating, body.language()), null), requestId(request));
+        return ApiResponse.ok(new QueueView(battles.enqueue(user, rating), null), requestId(request));
     }
 
     @GetMapping("/api/v1/matchmaking")

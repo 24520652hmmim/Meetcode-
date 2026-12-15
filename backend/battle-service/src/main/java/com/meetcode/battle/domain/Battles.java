@@ -18,7 +18,7 @@ public final class Battles {
 
     public record Result(UUID winnerId, UUID winnerSubmissionId, Reason reason, Instant decidedAt) {}
     public record ProblemView(String id, long version, String title, String statement, String constraints,
-                              int timeLimitMs, int memoryLimitMb) {}
+                              int timeLimitMs, int memoryLimitMb, List<String> languages) {}
     public record View(UUID id, State state, Language language, ProblemView problem, List<UUID> participantIds,
                        Instant createdAt, Instant expiresAt, Instant deadline, Instant finishedAt, Result result) {}
     public record PrivateRoom(View battle, String invitation) {

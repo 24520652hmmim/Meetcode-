@@ -32,14 +32,16 @@ public final class BattleContract {
     public record Check(UUID userId, String problemId, String language) {}
     public record Admission(UUID battleId, UUID userId, Instant deadline, Problem problem) {}
     public record Job(UUID id, UUID battleId, UUID userId, String problemId, long problemVersion,
-                      String status, Instant submittedAt) {
+                      String status, Instant submittedAt, Long executionTimeMs, Long memoryUsedKb) {
         public Job {
             Objects.requireNonNull(id);
             Objects.requireNonNull(battleId);
             Objects.requireNonNull(userId);
             Objects.requireNonNull(problemId);
             Objects.requireNonNull(submittedAt);
-            if (problemVersion < 1 || status == null || !STATUSES.contains(status))
+            if (problemVersion < 1 || status == null || !STATUSES.contains(status)
+                    || (executionTimeMs != null && executionTimeMs < 0)
+                    || (memoryUsedKb != null && memoryUsedKb < 0))
                 throw new IllegalArgumentException("Invalid battle submission snapshot");
         }
     }
