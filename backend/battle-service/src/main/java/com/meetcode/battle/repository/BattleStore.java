@@ -143,7 +143,8 @@ public class BattleStore {
                 timestamp(result.decidedAt()), battle.id());
         UUID event = UUID.randomUUID();
         sql.update("INSERT INTO app.battle_outbox(event_id,battle_id,payload) VALUES (?,?,?::jsonb)", event, battle.id(),
-                json(new Finalized(1, event, battle.id(), next, result.winnerId(), result.reason(), result.decidedAt())));
+                json(new Finalized(1, event, battle.id(), next, result.winnerId(), result.reason(), result.decidedAt(),
+                        players(battle.id()))));
     }
 
     private Battle mapBattle(ResultSet row, int index) throws SQLException {
@@ -170,5 +171,5 @@ public class BattleStore {
     }
 
     private record Finalized(int schemaVersion, UUID eventId, UUID battleId, State state, UUID winnerId,
-                             Reason reason, Instant finishedAt) {}
+                             Reason reason, Instant finishedAt, List<UUID> participantIds) {}
 }

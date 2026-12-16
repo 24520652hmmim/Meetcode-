@@ -2,6 +2,7 @@ package com.meetcode.user;
 
 import com.fasterxml.jackson.databind.*;
 import com.meetcode.user.security.RefreshCookies;
+import com.meetcode.user.service.BattleRatingService;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -66,6 +67,7 @@ class AuthenticationIT {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired BattleRatingService ratings;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.meetcode.user.security.JwtIssuer issuer;
     private static final String PASSWORD = "synthetic-long-passphrase";
@@ -115,6 +117,30 @@ class AuthenticationIT {
         mvc.perform(get("/api/v1/users/me")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/refresh").cookie(login.cookie())).andExpect(status().isForbidden());
     }
+    @Test void concurrentDeliveriesApplyOneRatingChangePerBattle() throws Exception {
+        String firstName = "elo_" + UUID.randomUUID().toString().substring(0, 8);
+        String secondName = "elo_" + UUID.randomUUID().toString().substring(0, 8);
+        assertThat(register(firstName, firstName + "@example.test").getResponse().getStatus()).isEqualTo(201);
+        assertThat(register(secondName, secondName + "@example.test").getResponse().getStatus()).isEqualTo(201);
+        var first = jdbc.queryForObject("SELECT id FROM app.users WHERE username=?", UUID.class, firstName);
+        var second = jdbc.queryForObject("SELECT id FROM app.users WHERE username=?", UUID.class, secondName);
+        var battle = UUID.randomUUID();
+        var finished = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        var result = new BattleRatingService.Result(UUID.randomUUID(), battle, first, second, first, "ACCEPTED", finished);
+        var replay = new BattleRatingService.Result(UUID.randomUUID(), battle, first, second, first, "ACCEPTED", finished);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            var a = executor.submit(() -> { start.await(); ratings.apply(result); return null; });
+            var b = executor.submit(() -> { start.await(); ratings.apply(replay); return null; });
+            start.countDown();
+            a.get(10, TimeUnit.SECONDS);
+            b.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT rating FROM app.users WHERE id=?", Integer.class, first)).isEqualTo(1216);
+        assertThat(jdbc.queryForObject("SELECT rating FROM app.users WHERE id=?", Integer.class, second)).isEqualTo(1184);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.rating_histories WHERE battle_id=?", Long.class, battle)).isEqualTo(2L);
+    }
+
     @Test void concurrentCanonicalRegistrationHasOneWinner() throws Exception {
         String base = "race_" + UUID.randomUUID().toString().substring(0, 8);
         try (var executor = Executors.newFixedThreadPool(2)) {

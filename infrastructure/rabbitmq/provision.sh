@@ -75,6 +75,8 @@ declare_queue recommendation.graded.dlq.v1 '{"x-queue-type":"quorum"}'
 declare_queue battle.submission-status.v1 '{}'
 declare_queue battle.submission-status.dlq.v1 '{"x-queue-type":"quorum","x-message-ttl":604800000}'
 declare_queue battle.finalized.audit.v1 '{"x-message-ttl":604800000}'
+declare_queue user.rating.v1 '{"x-queue-type":"quorum"}'
+declare_queue user.rating.dlq.v1 '{"x-queue-type":"quorum"}'
 declare_queue submission.evaluation.v1 '{"x-dead-letter-exchange":"meetcode.dlx","x-dead-letter-routing-key":"submission.evaluation.failed.v1"}'
 
 bind() {
@@ -95,6 +97,10 @@ bind meetcode.dlx battle.graded.dlq.v1 battle.graded.failed.v1
 bind meetcode.dlx recommendation.graded.dlq.v1 recommendation.graded.failed.v1
 bind meetcode.dlx battle.submission-status.dlq.v1 battle.submission-status.failed.v1
 bind battle.events battle.finalized.audit.v1 battle.finalized.v1
+bind battle.events user.rating.v1 battle.finalized.v1
+bind meetcode.dlx user.rating.dlq.v1 user.rating.failed.v1
+call PUT "policies/$vhost/user-rating-dead-letter" --data-binary \
+    '{"pattern":"^user[.]rating[.]v1$","apply-to":"queues","definition":{"dead-letter-exchange":"meetcode.dlx","dead-letter-routing-key":"user.rating.failed.v1"},"priority":0}' >/dev/null
 call PUT "policies/$vhost/battle-graded-dead-letter" --data-binary \
     '{"pattern":"^battle[.]graded[.]v1$","apply-to":"queues","definition":{"dead-letter-exchange":"meetcode.dlx","dead-letter-routing-key":"battle.graded.failed.v1"},"priority":0}' >/dev/null
 call PUT "policies/$vhost/recommendation-graded-dead-letter" --data-binary \
@@ -109,5 +115,8 @@ scoped_user() {
 scoped_user SUBMISSION '^submission[.]events$' '^submission[.]evaluation[.]v1$'
 scoped_user EVALUATION '^evaluation[.](events|quarantine)$' '^evaluation[.]requested[.]v1$'
 scoped_user BATTLE '^battle[.]events$' '^battle[.](graded|submission-status)[.]v1$'
+if [[ -n ${RABBITMQ_USER_USER:-} && -n ${RABBITMQ_USER_PASSWORD:-} ]]; then
+    scoped_user USER '^$' '^user[.]rating[.]v1$'
+fi
 scoped_user RECOMMENDATION '^$' '^recommendation[.]graded[.]v1$'
 echo 'RabbitMQ durable topology and scoped runtime broker users provisioned'

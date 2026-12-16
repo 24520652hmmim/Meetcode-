@@ -10,6 +10,9 @@ spring:
   jackson:
     default-property-inclusion: non_null
 management:
+  health:
+    rabbit:
+      enabled: ${USER_RATING_ENABLED:false}
   endpoints:
     web:
       exposure:
@@ -46,6 +49,14 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     default-schema: app
     liquibase-schema: migration
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:/meetcode}
+    username: ${RABBITMQ_USER_USER:meetcode_user}
+    password: ${RABBITMQ_USER_PASSWORD:}
+    connection-timeout: 3s
+    dynamic: false
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
@@ -56,6 +67,8 @@ springdoc:
 
 ---
 meetcode:
+  rating:
+    enabled: ${USER_RATING_ENABLED:false}
   jwt:
     issuer: ${AUTH_JWT_ISSUER}
     audience: ${AUTH_JWT_AUDIENCE}
