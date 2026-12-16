@@ -41,10 +41,9 @@ public class GatewaySecurityConfiguration {
     }
     @Bean CorsConfigurationSource gatewayCors(Environment environment) {
         String configured = environment.getRequiredProperty("AUTH_ALLOWED_ORIGINS");
-        List<String> origins = Arrays.stream(configured.split(",")).map(String::strip).toList();
+        List<String> origins = Arrays.stream(configured.split(",", -1)).map(String::strip).toList();
         boolean local = environment.acceptsProfiles(Profiles.of("local", "test"));
-        if (origins.isEmpty() || origins.stream().anyMatch(origin -> origin.contains("*")
-                || !(origin.startsWith("https://") || local && origin.startsWith("http://")))) {
+        if (origins.stream().anyMatch(origin -> !validOrigin(origin, local))) {
             throw new IllegalStateException("Exact trusted auth origins are required");
         }
         var cors = new CorsConfiguration();
@@ -52,10 +51,24 @@ public class GatewaySecurityConfiguration {
         cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-ID", "If-Match", "Idempotency-Key"));
         cors.setExposedHeaders(List.of("X-Request-ID", "Retry-After", "Location"));
-        cors.setAllowCredentials(true); cors.setMaxAge(600L);
-        var source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/v1/**", cors);
-        return source;
+        cors.setAllowCredentials(false); cors.setMaxAge(600L);
+        var authCors = new CorsConfiguration(cors);
+        authCors.setAllowedMethods(List.of("POST", "OPTIONS"));
+        authCors.setAllowCredentials(true);
+        return exchange -> {
+            String path = exchange.getRequest().getPath().value();
+            if (UserRoutePolicy.authMutation("POST", path)) return authCors;
+            return path.startsWith("/api/v1/") ? cors : null;
+        };
+    }
+
+    private static boolean validOrigin(String origin, boolean local) {
+        try {
+            var uri = java.net.URI.create(origin);
+            return uri.getHost() != null && uri.getRawUserInfo() == null && uri.getRawPath().isEmpty()
+                    && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && ("https".equals(uri.getScheme()) || local && "http".equals(uri.getScheme()));
+        } catch (IllegalArgumentException malformed) { return false; }
     }
     private Mono<Void> error(ServerWebExchange exchange, ObjectMapper mapper, int status, String code) {
         UUID id = (UUID) exchange.getAttributes().computeIfAbsent(CorrelationIds.HEADER,

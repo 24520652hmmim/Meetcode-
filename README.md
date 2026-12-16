@@ -72,6 +72,8 @@ They listen on `8084`, `8085` and `8086` respectively. Battle rooms and matchmak
 
 For battle start and private submission status updates over STOMP, follow the [Phase 08 WebSocket setup](docs/phase-08/BATTLE_REALTIME.md).
 
+For Battle's service credentials, Gateway Redis quotas and private TLS deployment settings, see the [Phase 10 security guide](docs/phase-10/GATEWAY_AND_SECURITY.md).
+
 Verify that the Gateway is ready and the Problem API returns a successful response:
 
 ```bash

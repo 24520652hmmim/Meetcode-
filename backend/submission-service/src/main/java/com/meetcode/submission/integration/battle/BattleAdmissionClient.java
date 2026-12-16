@@ -10,7 +10,7 @@ import com.meetcode.submission.exception.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.meetcode.security.mvc.ServiceHttp;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -33,16 +33,7 @@ public final class BattleAdmissionClient {
                 || base.getFragment() != null || !(base.getPath().isEmpty() || base.getPath().equals("/"))
                 || !("https".equals(base.getScheme()) || local && "http".equals(base.getScheme()))
                 || !credential.matches("[A-Za-z0-9_-]{43,128}"))) throw new IllegalArgumentException("Invalid Battle client configuration");
-        var factory = new SimpleClientHttpRequestFactory() {
-            @Override protected void prepareConnection(java.net.HttpURLConnection connection, String method)
-                    throws java.io.IOException {
-                super.prepareConnection(connection, method);
-                connection.setInstanceFollowRedirects(false);
-            }
-        };
-        factory.setConnectTimeout(1000);
-        factory.setReadTimeout(2500);
-        client = RestClient.builder().baseUrl(base.toString()).requestFactory(factory).build();
+        client = ServiceHttp.client(base.toString(), 2500, 131072, target -> false);
     }
 
     public Admission authorize(UUID user, Create request) {

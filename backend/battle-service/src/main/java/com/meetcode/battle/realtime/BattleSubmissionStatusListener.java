@@ -40,12 +40,15 @@ public class BattleSubmissionStatusListener {
         if (hint == null || hint.schemaVersion() != 1 || hint.eventId() == null || hint.submissionId() == null
                 || !hint.eventId().toString().equals(headers.getMessageId())) throw invalid();
 
-        var job = submissions.gradedJob(hint.submissionId());
-        if (job != null) {
-            if (!job.id().equals(hint.submissionId())) throw invalid();
-            if (store.isParticipant(job.battleId(), job.userId())) events.submit(job);
+        String correlation = com.meetcode.common.CorrelationIds.resolve(headers.getCorrelationId()).toString();
+        try (var ignored = org.slf4j.MDC.putCloseable("requestId", correlation)) {
+            var job = submissions.gradedJob(hint.submissionId());
+            if (job != null) {
+                if (!job.id().equals(hint.submissionId())) throw invalid();
+                if (store.isParticipant(job.battleId(), job.userId())) events.submit(job);
+            }
+            channel.basicAck(headers.getDeliveryTag(), false);
         }
-        channel.basicAck(headers.getDeliveryTag(), false);
     }
 
     private static AmqpRejectAndDontRequeueException invalid() {

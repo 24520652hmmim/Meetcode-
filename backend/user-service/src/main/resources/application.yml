@@ -112,6 +112,9 @@ meetcode:
     rate-max-entries: ${AUTH_RATE_LIMIT_MAX_ENTRIES:10000}
 
 logging:
+  structured:
+    format:
+      console: ecs
   level:
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR

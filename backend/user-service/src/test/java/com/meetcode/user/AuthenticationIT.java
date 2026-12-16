@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @org.springframework.context.annotation.Import(RbacFixtureConfiguration.class)
 class AuthenticationIT {
+    private static final String BATTLE_TOKEN = "synthetic-battle-token-for-user-service-testing-only";
     @Container static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17.7-alpine")
             .withDatabaseName("meetcode_user_it").withInitScript("phase02-init.sql");
     private static final Path KEYS;
@@ -64,6 +65,12 @@ class AuthenticationIT {
         registry.add("meetcode.auth.bcrypt-cost", () -> "10");
         registry.add("meetcode.auth.rate-ip-limit", () -> "1000");
         registry.add("meetcode.auth.rate-account-limit", () -> "100");
+        registry.add("BATTLE_USER_CALLER_TOKEN_HASH", () -> {
+            try {
+                return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                        .digest(BATTLE_TOKEN.getBytes(StandardCharsets.US_ASCII)));
+            } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        });
     }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -146,6 +153,17 @@ class AuthenticationIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM app.leaderboard_changes WHERE user_id IN (?,?)",
                 Long.class, first, second)).isEqualTo(2L);
         assertThat(leaderboard.rank(first).rank()).isLessThan(leaderboard.rank(second).rank());
+    }
+
+    @Test void internalRatingRequiresScopedMachineCredential() throws Exception {
+        String name = "scope_" + UUID.randomUUID().toString().substring(0, 8);
+        assertThat(register(name, name + "@example.test").getResponse().getStatus()).isEqualTo(201);
+        var user = jdbc.queryForObject("SELECT id FROM app.users WHERE username=?", UUID.class, name);
+        String path = "/internal/v1/users/" + user + "/rating";
+        mvc.perform(get(path).header("Authorization", "Bearer " + login(name).access())).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + BATTLE_TOKEN)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rating").value(1200)).andExpect(jsonPath("$.data.email").doesNotExist());
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + BATTLE_TOKEN)).andExpect(status().isUnauthorized());
     }
 
     @Test void concurrentCanonicalRegistrationHasOneWinner() throws Exception {

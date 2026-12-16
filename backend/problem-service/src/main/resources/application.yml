@@ -88,6 +88,9 @@ meetcode:
     evaluation-token-hash: ${PROBLEM_INTERNAL_EVALUATION_TOKEN_HASH:}
     recommendation-token-hash: ${PROBLEM_INTERNAL_RECOMMENDATION_TOKEN_HASH:}
 logging:
+  structured:
+    format:
+      console: ecs
   level:
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR

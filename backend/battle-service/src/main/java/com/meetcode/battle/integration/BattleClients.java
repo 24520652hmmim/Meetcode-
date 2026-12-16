@@ -8,7 +8,7 @@ import com.meetcode.common.ApiResponse;
 import com.meetcode.common.BattleContract.*;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.meetcode.security.mvc.ServiceHttp;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -22,6 +22,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class BattleClients {
     private static final int MAX_BODY_BYTES = 128 * 1024;
     private final RestClient user;
+    private final String userToken;
     private final RestClient problem;
     private final RestClient submission;
     private final BattleSettings settings;
@@ -30,6 +31,7 @@ public final class BattleClients {
     public BattleClients(BattleSettings settings, ObjectMapper mapper, Environment environment) {
         this.settings = settings;
         this.mapper = mapper;
+        userToken = environment.getProperty("BATTLE_USER_CALLER_TOKEN", "");
         boolean local = !settings.enabled() || environment.acceptsProfiles(Profiles.of("local", "test"));
         user = client(settings.userUrl(), local);
         problem = client(settings.problemUrl(), local);
@@ -47,20 +49,13 @@ public final class BattleClients {
                 || !("https".equals(uri.getScheme()) || local && "http".equals(uri.getScheme()))) {
             throw new IllegalArgumentException("Battle service URLs must be trusted origins");
         }
-        var factory = new SimpleClientHttpRequestFactory() {
-            @Override protected void prepareConnection(java.net.HttpURLConnection connection, String method)
-                    throws java.io.IOException {
-                super.prepareConnection(connection, method);
-                connection.setInstanceFollowRedirects(false);
-            }
-        };
-        factory.setConnectTimeout(1000);
-        factory.setReadTimeout(2500);
-        return RestClient.builder().baseUrl(uri.toString()).requestFactory(factory).build();
+        return ServiceHttp.client(uri.toString(), 2500, MAX_BODY_BYTES,
+                target -> !target.getPath().startsWith("/internal/v1/battle-submissions/battles/"));
     }
 
-    public int rating(UUID userId, String bearer) {
-        Rating profile = get(user.get().uri("/api/v1/users/me").headers(headers -> headers.setBearerAuth(bearer)),
+    public int rating(UUID userId) {
+        if (!token(userToken)) throw invalid();
+        Rating profile = get(user.get().uri("/internal/v1/users/{id}/rating", userId).headers(headers -> headers.setBearerAuth(userToken)),
                 Rating.class, 0);
         if (!userId.equals(profile.id()) || profile.rating() < 0 || profile.rating() > 100000) throw invalid();
         return profile.rating();

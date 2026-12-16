@@ -24,6 +24,7 @@ public final class MachineToken {
     }
 
     public static boolean privatePeer(String address) {
+        if (address == null || !address.matches("[0-9a-fA-F:.]+")) return false;
         try {
             InetAddress peer = InetAddress.getByName(address);
             byte[] bytes = peer.getAddress();

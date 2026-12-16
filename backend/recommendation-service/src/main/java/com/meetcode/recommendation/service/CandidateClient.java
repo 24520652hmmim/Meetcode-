@@ -9,11 +9,10 @@ import com.meetcode.recommendation.exception.ApiException;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.meetcode.security.mvc.ServiceHttp;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -41,15 +40,7 @@ public class CandidateClient {
             throw new IllegalArgumentException("A trusted Problem Service origin is required");
         if (settings.enabled() && !settings.problemToken().matches("[A-Za-z0-9_-]{43,128}"))
             throw new IllegalArgumentException("Recommendation requires a scoped Problem Service token");
-        var factory = new SimpleClientHttpRequestFactory() {
-            @Override protected void prepareConnection(HttpURLConnection connection, String method) throws java.io.IOException {
-                super.prepareConnection(connection, method);
-                connection.setInstanceFollowRedirects(false);
-            }
-        };
-        factory.setConnectTimeout(1000);
-        factory.setReadTimeout(2000);
-        http = RestClient.builder().baseUrl(url.toString()).requestFactory(factory).build();
+        http = ServiceHttp.client(url.toString(), 2000, 1_048_576, target -> "/api/v1/skills".equals(target.getPath()));
     }
 
     public List<Tag> taxonomy() {

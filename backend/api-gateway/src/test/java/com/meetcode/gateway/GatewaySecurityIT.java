@@ -54,6 +54,8 @@ class GatewaySecurityIT {
         registry.add("AUTH_ALLOWED_ORIGINS", () -> "http://localhost:5173");
         registry.add("AUTH_USER_ROUTES_ENABLED", () -> "true");
         registry.add("USER_SERVICE_URL", () -> "http://127.0.0.1:" + UPSTREAM.port());
+        registry.add("PROBLEM_ROUTES_ENABLED", () -> "true");
+        registry.add("PROBLEM_SERVICE_URL", () -> "http://127.0.0.1:" + UPSTREAM.port());
     }
     @Autowired WebTestClient client;
     private String jwt(KeyPair pair, String audience, String issuer, Instant expiration) {
@@ -98,6 +100,23 @@ class GatewaySecurityIT {
         client.options().uri("/api/v1/auth/login").header("Origin", "http://localhost:5173")
                 .header("Access-Control-Request-Method", "POST").header("Access-Control-Request-Headers", "Content-Type")
                 .exchange().expectStatus().isOk().expectHeader().valueEquals("Access-Control-Allow-Credentials", "true");
+    }
+
+    @Test void bearerRoutesDoNotAllowCredentialedCorsAndInternalRatingIsNeverProxied() {
+        client.options().uri("/api/v1/users/me").header("Origin", "http://localhost:5173")
+                .header("Access-Control-Request-Method", "GET").header("Access-Control-Request-Headers", "Authorization")
+                .exchange().expectStatus().isOk().expectHeader().doesNotExist("Access-Control-Allow-Credentials");
+        int before = HITS.get();
+        client.get().uri("/internal/v1/users/" + UUID.randomUUID() + "/rating")
+                .header("Authorization", "Bearer " + valid()).exchange().expectStatus().isForbidden();
+        assertThat(HITS.get()).isEqualTo(before);
+    }
+
+    @Test void regularUserCannotReachProblemAdministration() {
+        int before = HITS.get();
+        client.get().uri("/api/v1/admin/problems").header("Authorization", "Bearer " + valid())
+                .exchange().expectStatus().isForbidden();
+        assertThat(HITS.get()).isEqualTo(before);
     }
     @AfterAll static void cleanup() throws Exception { UPSTREAM.disposeNow(); Files.deleteIfExists(PUBLIC); }
 }

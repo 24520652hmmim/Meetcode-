@@ -53,17 +53,20 @@ public class BattleGradedListener {
         } catch (IOException | IllegalArgumentException malformed) {
             throw invalid();
         }
-        var job = submissions.gradedJob(submissionId);
-        if (job != null) {
-            if (!submissionId.equals(job.id()) || !userId.equals(job.userId())
-                    || !event.path("problemId").asText().equals(job.problemId())
-                    || event.path("problemVersion").longValue() != job.problemVersion()
-                    || !event.path("verdict").asText().equals(job.status())) throw invalid();
-            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(message.getBody()));
-            try { battles.graded(eventId, fingerprint, job); }
-            catch (ApiException failure) { if (failure.status() == 409) throw invalid(); else throw failure; }
+        String correlation = com.meetcode.common.CorrelationIds.resolve(properties.getCorrelationId()).toString();
+        try (var ignored = org.slf4j.MDC.putCloseable("requestId", correlation)) {
+            var job = submissions.gradedJob(submissionId);
+            if (job != null) {
+                if (!submissionId.equals(job.id()) || !userId.equals(job.userId())
+                        || !event.path("problemId").asText().equals(job.problemId())
+                        || event.path("problemVersion").longValue() != job.problemVersion()
+                        || !event.path("verdict").asText().equals(job.status())) throw invalid();
+                String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(message.getBody()));
+                try { battles.graded(eventId, fingerprint, job); }
+                catch (ApiException failure) { if (failure.status() == 409) throw invalid(); else throw failure; }
+            }
+            channel.basicAck(properties.getDeliveryTag(), false);
         }
-        channel.basicAck(properties.getDeliveryTag(), false);
     }
 
     private AmqpRejectAndDontRequeueException invalid() {

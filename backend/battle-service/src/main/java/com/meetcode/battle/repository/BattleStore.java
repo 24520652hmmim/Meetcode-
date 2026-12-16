@@ -142,7 +142,10 @@ public class BattleStore {
         sql.update("UPDATE app.battle_participants SET released_at=? WHERE battle_id=?",
                 timestamp(result.decidedAt()), battle.id());
         UUID event = UUID.randomUUID();
-        sql.update("INSERT INTO app.battle_outbox(event_id,battle_id,payload) VALUES (?,?,?::jsonb)", event, battle.id(),
+        String requestId = org.slf4j.MDC.get("requestId");
+        UUID correlation = requestId == null ? event : com.meetcode.common.CorrelationIds.resolve(requestId);
+        sql.update("INSERT INTO app.battle_outbox(event_id,battle_id,correlation_id,payload) VALUES (?,?,?,?::jsonb)",
+                event, battle.id(), correlation,
                 json(new Finalized(1, event, battle.id(), next, result.winnerId(), result.reason(), result.decidedAt(),
                         players(battle.id()))));
     }

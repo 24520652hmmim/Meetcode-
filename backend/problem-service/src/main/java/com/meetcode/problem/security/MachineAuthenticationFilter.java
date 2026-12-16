@@ -1,6 +1,7 @@
 package com.meetcode.problem.security;
 
 import com.meetcode.problem.storage.ArtifactStorage;
+import com.meetcode.common.MachineToken;
 import com.meetcode.security.mvc.SecurityResponses;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
@@ -26,14 +27,9 @@ public class MachineAuthenticationFilter extends OncePerRequestFilter {
     }
     private void add(String caller,String hash) { if(hash!=null && !hash.isBlank()) hashes.put(caller,hash.getBytes(StandardCharsets.US_ASCII)); }
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
-        if(privateNetworkRequired) {
-            try {
-                var peer=java.net.InetAddress.getByName(request.getRemoteAddr());
-                byte[] address=peer.getAddress();
-                boolean privatePeer=peer.isLoopbackAddress() || peer.isSiteLocalAddress()
-                        || address.length==16 && (address[0]&0xfe)==0xfc;
-                if(!privatePeer) { errors.write(request,response,403,"ACCESS_DENIED","Private network required"); return; }
-            } catch(java.net.UnknownHostException invalid) { errors.write(request,response,403,"ACCESS_DENIED","Private network required"); return; }
+        if (privateNetworkRequired && (!request.isSecure() || !MachineToken.privatePeer(request.getRemoteAddr()))) {
+            errors.write(request,response,403,"ACCESS_DENIED","Private TLS required");
+            return;
         }
         String authorization=request.getHeader("Authorization");
         String raw=authorization!=null && authorization.startsWith("Bearer ")?authorization.substring(7):null;
