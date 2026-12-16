@@ -12,7 +12,8 @@ public final class UserRoutePolicy {
     }
     public static boolean protectedUser(String method, String path) {
         if ("/api/v1/users/me".equals(path)) return "GET".equals(method) || "PATCH".equals(method);
-        return "GET".equals(method) && (path.matches("/api/v1/users/" + UUID)
+        return "GET".equals(method) && (path.equals("/api/v1/leaderboard") || path.equals("/api/v1/users/me/ranking")
+                || path.matches("/api/v1/users/" + UUID)
                 || path.matches("/api/v1/users/" + UUID + "/rating-history"));
     }
     public static boolean owns(String method, String path) {

@@ -54,7 +54,8 @@ public class UserSecurityConfiguration {
                     "/actuator/health/readiness").permitAll();
             if (local) auth.requestMatchers(HttpMethod.GET, "/api/v1/system/user/ping",
                     "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
-            auth.requestMatchers(HttpMethod.GET, "/api/v1/users/me").hasAnyRole("USER", "ADMIN");
+            auth.requestMatchers(HttpMethod.GET, "/api/v1/users/me", "/api/v1/leaderboard", "/api/v1/users/me/ranking")
+                    .hasAnyRole("USER", "ADMIN");
             auth.requestMatchers(HttpMethod.PATCH, "/api/v1/users/me").hasAnyRole("USER", "ADMIN");
             auth.requestMatchers(new RegexRequestMatcher("/api/v1/users/" + USER_ID, "GET"),
                     new RegexRequestMatcher("/api/v1/users/" + USER_ID + "/rating-history", "GET"))

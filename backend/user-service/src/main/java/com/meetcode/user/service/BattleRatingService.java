@@ -57,5 +57,9 @@ public class BattleRatingService {
                 INSERT INTO app.rating_histories(id,user_id,battle_id,old_rating,new_rating,created_at)
                 VALUES (?,?,?,?,?,clock_timestamp())
                 """, UUID.randomUUID(), player.id(), battle, player.rating(), rating);
+        sql.update("""
+                INSERT INTO app.leaderboard_changes(user_id) VALUES (?)
+                ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision
+                """, player.id());
     }
 }

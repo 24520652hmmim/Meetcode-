@@ -13,6 +13,8 @@ management:
   health:
     rabbit:
       enabled: ${USER_RATING_ENABLED:false}
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -57,18 +59,27 @@ spring:
     password: ${RABBITMQ_USER_PASSWORD:}
     connection-timeout: 3s
     dynamic: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
-  paths-to-match: /api/v1/system/**,/api/v1/auth/**,/api/v1/users/**
+  paths-to-match: /api/v1/system/**,/api/v1/auth/**,/api/v1/users/**,/api/v1/leaderboard
 
 ---
 meetcode:
   rating:
     enabled: ${USER_RATING_ENABLED:false}
+  leaderboard:
+    enabled: ${USER_LEADERBOARD_ENABLED:false}
   jwt:
     issuer: ${AUTH_JWT_ISSUER}
     audience: ${AUTH_JWT_AUDIENCE}

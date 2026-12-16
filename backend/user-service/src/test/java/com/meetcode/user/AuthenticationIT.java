@@ -3,6 +3,7 @@ package com.meetcode.user;
 import com.fasterxml.jackson.databind.*;
 import com.meetcode.user.security.RefreshCookies;
 import com.meetcode.user.service.BattleRatingService;
+import com.meetcode.user.service.LeaderboardService;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -68,6 +69,7 @@ class AuthenticationIT {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired BattleRatingService ratings;
+    @Autowired LeaderboardService leaderboard;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.meetcode.user.security.JwtIssuer issuer;
     private static final String PASSWORD = "synthetic-long-passphrase";
@@ -139,6 +141,11 @@ class AuthenticationIT {
         assertThat(jdbc.queryForObject("SELECT rating FROM app.users WHERE id=?", Integer.class, first)).isEqualTo(1216);
         assertThat(jdbc.queryForObject("SELECT rating FROM app.users WHERE id=?", Integer.class, second)).isEqualTo(1184);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM app.rating_histories WHERE battle_id=?", Long.class, battle)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("SELECT delta FROM app.rating_histories WHERE battle_id=? AND user_id=?",
+                Integer.class, battle, first)).isEqualTo(16);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app.leaderboard_changes WHERE user_id IN (?,?)",
+                Long.class, first, second)).isEqualTo(2L);
+        assertThat(leaderboard.rank(first).rank()).isLessThan(leaderboard.rank(second).rank());
     }
 
     @Test void concurrentCanonicalRegistrationHasOneWinner() throws Exception {
