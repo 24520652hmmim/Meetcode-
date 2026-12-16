@@ -1,3 +1,10 @@
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${EVALUATION_PORT:8084}

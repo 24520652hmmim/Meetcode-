@@ -5,11 +5,10 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meetcode.recommendation.config.RecommendationSettings;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import com.meetcode.security.mvc.ServiceHttp;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import java.net.HttpURLConnection;
 import java.util.List;
 import java.util.Map;
 
@@ -27,15 +26,7 @@ public class GeminiProvider implements RecommendationProvider {
     public GeminiProvider(ObjectMapper mapper, RecommendationSettings settings) {
         this.mapper = mapper;
         this.settings = settings;
-        var factory = new SimpleClientHttpRequestFactory() {
-            @Override protected void prepareConnection(HttpURLConnection connection, String method) throws java.io.IOException {
-                super.prepareConnection(connection, method);
-                connection.setInstanceFollowRedirects(false);
-            }
-        };
-        factory.setConnectTimeout(1000);
-        factory.setReadTimeout(4000);
-        http = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com").requestFactory(factory).build();
+        http = ServiceHttp.client("https://generativelanguage.googleapis.com", 4000, 32768, target -> false);
     }
 
     @Override public Reply rank(Input input) {

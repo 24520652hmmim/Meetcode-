@@ -142,8 +142,12 @@ public class BattleStore {
         sql.update("UPDATE app.battle_participants SET released_at=? WHERE battle_id=?",
                 timestamp(result.decidedAt()), battle.id());
         UUID event = UUID.randomUUID();
-        sql.update("INSERT INTO app.battle_outbox(event_id,battle_id,payload) VALUES (?,?,?::jsonb)", event, battle.id(),
-                json(new Finalized(1, event, battle.id(), next, result.winnerId(), result.reason(), result.decidedAt())));
+        String requestId = org.slf4j.MDC.get("requestId");
+        UUID correlation = requestId == null ? event : com.meetcode.common.CorrelationIds.resolve(requestId);
+        sql.update("INSERT INTO app.battle_outbox(event_id,battle_id,correlation_id,payload) VALUES (?,?,?,?::jsonb)",
+                event, battle.id(), correlation,
+                json(new Finalized(1, event, battle.id(), next, result.winnerId(), result.reason(), result.decidedAt(),
+                        players(battle.id()))));
     }
 
     private Battle mapBattle(ResultSet row, int index) throws SQLException {
@@ -170,5 +174,5 @@ public class BattleStore {
     }
 
     private record Finalized(int schemaVersion, UUID eventId, UUID battleId, State state, UUID winnerId,
-                             Reason reason, Instant finishedAt) {}
+                             Reason reason, Instant finishedAt, List<UUID> participantIds) {}
 }

@@ -19,6 +19,6 @@ public final class UserMapper {
     }
     public static RatingHistoryResponse history(RatingHistory row) {
         return new RatingHistoryResponse(row.getId(), row.getBattleId(), row.getOldRating(),
-                row.getNewRating(), row.getCreatedAt());
+                row.getNewRating(), row.getDelta(), row.getCreatedAt());
     }
 }

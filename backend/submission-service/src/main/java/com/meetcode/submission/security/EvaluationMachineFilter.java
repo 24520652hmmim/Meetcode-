@@ -24,12 +24,14 @@ public class EvaluationMachineFilter extends OncePerRequestFilter {
         this.errors=errors;
         this.privateNetwork=privateNetwork;
         this.battleHash=battleHash;
+        if (!battleHash.isBlank() && battleHash.equals(settings.evaluationTokenHash()))
+            throw new IllegalStateException("Battle and Evaluation credentials must be distinct");
     }
 
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (privateNetwork && !MachineToken.privatePeer(request.getRemoteAddr())) {
-            errors.write(request,response,403,"ACCESS_DENIED","Private network required");
+        if (privateNetwork && (!request.isSecure() || !MachineToken.privatePeer(request.getRemoteAddr()))) {
+            errors.write(request,response,403,"ACCESS_DENIED","Private TLS required");
             return;
         }
         boolean battle = request.getServletPath().startsWith("/internal/v1/battle-submissions/")

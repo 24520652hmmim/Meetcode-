@@ -16,3 +16,9 @@ databaseChangeLog:
   - include:
       file: changes/002-user-auth.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/003-battle-rating.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/004-leaderboard.sql
+      relativeToChangelogFile: true

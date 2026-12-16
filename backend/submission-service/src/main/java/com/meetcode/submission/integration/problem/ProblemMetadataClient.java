@@ -7,11 +7,10 @@ import com.meetcode.submission.config.SubmissionSettings;
 import com.meetcode.submission.dto.SubmissionDtos.Metadata;
 import com.meetcode.submission.exception.ApiException;
 import java.net.URI;
-import java.net.http.HttpClient;
+import com.meetcode.security.mvc.ServiceHttp;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.http.*;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -23,13 +22,14 @@ public class ProblemMetadataClient {
     public ProblemMetadataClient(SubmissionSettings settings,ObjectMapper mapper,org.springframework.core.env.Environment environment) {
         this.settings=settings;this.mapper=mapper;
         URI base=URI.create(settings.problemBaseUrl());
-        if(!Set.of("http","https").contains(base.getScheme()) || base.getHost()==null || base.getUserInfo()!=null || base.getQuery()!=null)
+        if(!Set.of("http","https").contains(base.getScheme()) || base.getHost()==null || base.getUserInfo()!=null || base.getQuery()!=null
+                || base.getFragment()!=null || !base.getRawPath().matches("/?"))
             throw new IllegalStateException("Problem base URL must be a fixed trusted HTTP(S) origin");
         if(!environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local","test")) && !"https".equals(base.getScheme()))
             throw new IllegalStateException("Problem machine calls require HTTPS outside local/test");
-        var factory=new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofMillis(settings.problemConnectTimeoutMs())).build());
-        factory.setReadTimeout(Duration.ofMillis(settings.problemReadTimeoutMs()));
-        client=RestClient.builder().baseUrl(settings.problemBaseUrl()).requestFactory(factory).build();
+        client = ServiceHttp.client(settings.problemBaseUrl(), Duration.ofMillis(settings.problemConnectTimeoutMs()),
+                Duration.ofMillis(settings.problemReadTimeoutMs()), Duration.ofMillis(Math.max(5000, settings.problemReadTimeoutMs())),
+                32768, uri -> true);
     }
     public Metadata resolve(String problemId) {
         if(settings.problemServiceToken()==null || settings.problemServiceToken().isBlank()) throw unavailable();

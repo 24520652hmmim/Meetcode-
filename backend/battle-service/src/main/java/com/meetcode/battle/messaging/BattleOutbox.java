@@ -65,8 +65,9 @@ public final class BattleOutbox {
                     WHERE published_at IS NULL AND next_attempt_at<=clock_timestamp()
                       AND (lease_until IS NULL OR lease_until<clock_timestamp())
                     ORDER BY next_attempt_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING u.event_id,u.payload::text,u.attempts
-                """, (row, ignored) -> new Claim(row.getObject(1, UUID.class), lease, row.getString(2), row.getInt(3)))
+                RETURNING u.event_id,u.payload::text,u.attempts,u.correlation_id
+                """, (row, ignored) -> new Claim(row.getObject(1, UUID.class), lease, row.getString(2), row.getInt(3),
+                row.getObject(4, UUID.class)))
                 .stream().findFirst();
     }
 
@@ -75,7 +76,7 @@ public final class BattleOutbox {
         properties.setContentType("application/json");
         properties.setType(KEY);
         properties.setMessageId(row.id().toString());
-        properties.setCorrelationId(row.id().toString());
+        properties.setCorrelationId(row.correlation().toString());
         properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
         var confirm = new CorrelationData(row.lease().toString());
         broker.send("battle.events", KEY, new Message(row.payload().getBytes(StandardCharsets.UTF_8), properties), confirm);
@@ -83,5 +84,5 @@ public final class BattleOutbox {
             throw new IllegalStateException("Battle event was not confirmed and routed");
     }
 
-    private record Claim(UUID id, UUID lease, String payload, int attempts) {}
+    private record Claim(UUID id, UUID lease, String payload, int attempts, UUID correlation) {}
 }

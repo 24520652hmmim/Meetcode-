@@ -33,8 +33,6 @@ public class ProblemSecurityConfiguration {
     @Bean @Order(0)
     SecurityFilterChain internalSecurity(HttpSecurity http,InternalSettings settings,SecurityResponses errors,Environment environment) throws Exception {
         http.securityMatcher("/internal/**"); errors(http,errors);
-        // Non-local callers must use TLS. Network allowlisting is an explicit deployment prerequisite.
-        if(!environment.acceptsProfiles(Profiles.of("local","test"))) http.requiresChannel(channel -> channel.anyRequest().requiresSecure());
         http.addFilterBefore(new MachineAuthenticationFilter(settings,errors,!environment.acceptsProfiles(Profiles.of("local","test"))),AnonymousAuthenticationFilter.class);
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET,"/internal/v1/problems/*/submission-metadata").hasAuthority("SERVICE_submission")

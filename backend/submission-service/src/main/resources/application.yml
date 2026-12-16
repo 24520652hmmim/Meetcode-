@@ -121,6 +121,9 @@ meetcode:
       stale-seconds: ${SUBMISSION_EVALUATION_STALE_SECONDS:1800}
       max-replays: ${SUBMISSION_EVALUATION_MAX_REPLAYS:2}
 logging:
+  structured:
+    format:
+      console: ecs
   level:
     org.springframework.amqp.rabbit.listener: ERROR
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR

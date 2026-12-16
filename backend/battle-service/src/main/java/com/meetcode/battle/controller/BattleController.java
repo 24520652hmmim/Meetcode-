@@ -78,7 +78,7 @@ public class BattleController {
                                              HttpServletRequest request) {
         settings.requireEnabled();
         UUID user = user(jwt);
-        int rating = clients.rating(user, jwt.getTokenValue());
+        int rating = clients.rating(user);
         return ApiResponse.ok(new QueueView(battles.enqueue(user, rating), null), requestId(request));
     }
 

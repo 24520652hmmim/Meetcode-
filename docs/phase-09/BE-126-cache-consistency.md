@@ -1,0 +1,3 @@
+# BE-126 Cache consistency
+
+The projector only deletes a pending change once Redis successfully applies it. The delete matches both user ID and revision, which preserves a newer pending update if another rating commits mid-projection. A crash after Redis writes can replay the same change safely because every write sets the current rating with `ZADD`. If Redis is unavailable, the PostgreSQL transaction rolls back and leaves changes available to retry. A transaction-scoped advisory lock serializes projection work across User Service replicas. Periodic rebuilds repair divergence caused by lost Redis data or eligibility changes outside the rating flow.

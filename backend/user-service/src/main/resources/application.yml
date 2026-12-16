@@ -10,6 +10,11 @@ spring:
   jackson:
     default-property-inclusion: non_null
 management:
+  health:
+    rabbit:
+      enabled: ${USER_RATING_ENABLED:false}
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -46,16 +51,35 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     default-schema: app
     liquibase-schema: migration
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:/meetcode}
+    username: ${RABBITMQ_USER_USER:meetcode_user}
+    password: ${RABBITMQ_USER_PASSWORD:}
+    connection-timeout: 3s
+    dynamic: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
 springdoc:
   api-docs:
     enabled: ${API_DOCS_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:false}
-  paths-to-match: /api/v1/system/**,/api/v1/auth/**,/api/v1/users/**
+  paths-to-match: /api/v1/system/**,/api/v1/auth/**,/api/v1/users/**,/api/v1/leaderboard
 
 ---
 meetcode:
+  rating:
+    enabled: ${USER_RATING_ENABLED:false}
+  leaderboard:
+    enabled: ${USER_LEADERBOARD_ENABLED:false}
   jwt:
     issuer: ${AUTH_JWT_ISSUER}
     audience: ${AUTH_JWT_AUDIENCE}
@@ -88,6 +112,9 @@ meetcode:
     rate-max-entries: ${AUTH_RATE_LIMIT_MAX_ENTRIES:10000}
 
 logging:
+  structured:
+    format:
+      console: ecs
   level:
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: ERROR
     org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: ERROR
