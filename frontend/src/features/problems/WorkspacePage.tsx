@@ -7,12 +7,13 @@ import {
   ClockCircleOutlined,
   DatabaseOutlined,
 } from "@ant-design/icons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { env } from "../../lib/env";
 import { normalizeError, type ApiError } from "../../lib/errors";
 import { useAuth } from "../auth/useAuth";
+import { ProblemSubmissionHistory } from "../submissions/SubmissionHistoryTable";
 import { draftKey, draftStore } from "./drafts";
 import {
   DifficultyTag,
@@ -110,6 +111,18 @@ export function WorkspacePage() {
                     {problem.constraints ||
                       "No additional constraints provided."}
                   </p>
+                ),
+              },
+              {
+                key: "submissions",
+                label: "Submission history",
+                destroyOnHidden: true,
+                children: (
+                  <ProblemSubmissionHistory
+                    key={problem.id}
+                    problemId={problem.id}
+                    title={problem.title}
+                  />
                 ),
               },
             ]}
@@ -210,6 +223,7 @@ function WorkspaceEditor({
     | undefined
   >(undefined);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { modal } = App.useApp();
   const update = (value: string) => {
     setCode(value);
@@ -239,6 +253,9 @@ function WorkspaceEditor({
     setError(undefined);
     try {
       const accepted = await api.submit(current.body, current.key);
+      void queryClient.invalidateQueries({
+        queryKey: ["private", user?.id, "history"],
+      });
       navigate(`/submissions/${accepted.submissionId}`, {
         state: { title: problem.title, requestedVersion: problem.version },
       });

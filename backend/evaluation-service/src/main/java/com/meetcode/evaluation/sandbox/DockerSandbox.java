@@ -96,7 +96,8 @@ public final class DockerSandbox implements SandboxRuntime, HealthIndicator, Aut
                     || !Boolean.TRUE.equals(info.getMemoryLimit()) || !Boolean.TRUE.equals(info.getSwapLimit())
                     || !Boolean.TRUE.equals(info.getCpuCfsQuota()) || info.getSecurityOptions() == null
                     || info.getSecurityOptions().stream().noneMatch(value -> value.startsWith("name=seccomp,profile=builtin"))
-                    || !info.getSecurityOptions().contains("name=apparmor")
+                    || info.getSecurityOptions().stream().noneMatch(value -> value.equals("name=apparmor")
+                            || value.equals("name=apparmor,profile=default"))
                     || info.getLabels() == null
                     || !List.of(info.getLabels()).contains(DAEMON_LABEL + settings.sandboxNamespace())
                     || info.getNCPU() == null || info.getNCPU() < settings.hostCpuBudget()
