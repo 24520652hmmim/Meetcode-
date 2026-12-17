@@ -8,6 +8,9 @@ import shlex
 import subprocess
 
 
+LOCAL_REFERENCES = {3, 4, 11, 21, 74}
+
+
 REVISION = "dca850b0ef11a56b5ed5dadaec00a7bff3fefc6c"
 
 
@@ -178,23 +181,26 @@ def check_checkout(repo):
 
 
 def build(repo, directory, number):
-    reference = REFERENCES[number]
-    # Read tracked bytes directly from the pinned commit, independent of worktree edits.
-    path = reference.file if number == 1 else f"blind75/{reference.file}.cpp"
-    upstream = run(
-        ["git", "-C", str(repo), "show", f"{REVISION}:{path}"],
-        timeout=10, label=f"Read {path}",
-    ).decode()
     directory.mkdir()
-    if number == 1:
-        (directory / "problem1.java").write_text(upstream, encoding="utf-8")
-        adapter = Path(__file__).with_name("TwoSumReference.java")
-        run(["javac", "-d", str(directory), str(directory / "problem1.java"), str(adapter)],
-            timeout=45, label=f"Compile {path}")
-        return ["java", "-cp", str(directory), "TwoSumReference"]
-
-    parts = [declaration(upstream, selector) for selector in reference.dependencies]
-    parts.append(adapt(declaration(upstream, reference.selector), reference.adapter))
+    if number in LOCAL_REFERENCES:
+        path = "MeetCode reference.cpp"
+        parts = []
+    else:
+        reference = REFERENCES[number]
+        # Read tracked bytes directly from the pinned commit.
+        path = reference.file if number == 1 else f"blind75/{reference.file}.cpp"
+        upstream = run(
+            ["git", "-C", str(repo), "show", f"{REVISION}:{path}"],
+            timeout=10, label=f"Read {path}",
+        ).decode()
+        if number == 1:
+            (directory / "problem1.java").write_text(upstream, encoding="utf-8")
+            adapter = Path(__file__).with_name("TwoSumReference.java")
+            run(["javac", "-d", str(directory), str(directory / "problem1.java"), str(adapter)],
+                timeout=45, label=f"Compile {path}")
+            return ["java", "-cp", str(directory), "TwoSumReference"]
+        parts = [declaration(upstream, selector) for selector in reference.dependencies]
+        parts.append(adapt(declaration(upstream, reference.selector), reference.adapter))
     (directory / "solution.inc").write_text("\n\n".join(parts), encoding="utf-8")
     binary = directory / "reference"
     adapter = Path(__file__).with_name("reference.cpp")

@@ -49,10 +49,7 @@ const defaults: DraftFields & { slug: string } = {
   difficulty: "EASY",
   skillIds: [],
   languages: ["PYTHON"],
-  templates: {
-    PYTHON:
-      'import sys\n\ndef main():\n    # Read stdin and write stdout.\n    pass\n\nif __name__ == "__main__":\n    main()\n',
-  },
+  templates: { PYTHON: "" },
   timeLimitMs: 1000,
   memoryLimitMb: 256,
   comparisonMode: "EXACT",
@@ -539,8 +536,8 @@ function ProblemEditor({
           <Form.Item
             key={language}
             name={["templates", language]}
-            label={`${languageNames[language]} starter template · stdin/stdout`}
-            rules={[{ required: true }, byteLimit(16384)]}
+            label={`${languageNames[language]} starter template (optional)`}
+            rules={[byteLimit(16384)]}
           >
             <Input.TextArea
               rows={5}

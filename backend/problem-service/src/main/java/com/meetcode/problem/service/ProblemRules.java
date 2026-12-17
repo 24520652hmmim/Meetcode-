@@ -46,9 +46,8 @@ public final class ProblemRules {
             if (!content.languages().contains(entry.getKey()) || entry.getValue()==null || entry.getValue().getBytes(StandardCharsets.UTF_8).length>16384)
                 throw error(400,"VALIDATION_ERROR","Invalid language template");
         }
-        if (publishing && (!content.templates().keySet().equals(new HashSet<>(content.languages()))
-                || content.templates().values().stream().anyMatch(String::isBlank)))
-            throw error(422,"PUBLICATION_INVALID","Every language requires a starter template");
+        if (publishing && !content.templates().keySet().equals(new HashSet<>(content.languages())))
+            throw error(422,"PUBLICATION_INVALID","Every enabled language requires a template entry");
     }
     public static long revision(String header) {
         if (header == null) throw error(428,"PRECONDITION_REQUIRED","If-Match revision is required");

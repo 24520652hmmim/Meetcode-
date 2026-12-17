@@ -1,0 +1,1 @@
+{"constraints": "1 <= n <= 20. The target is between 0 and 75. The answer fits in signed 64-bit.", "timeLimitMs": 2000}

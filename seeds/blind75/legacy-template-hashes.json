@@ -1,0 +1,17 @@
+{
+  "blind75-two-sum": {
+    "JAVA": "1419e04776f52c7610680d9815e25245b62f0f69569c08b90916f3120359333e",
+    "CPP": "8cfdd518a194a69244645a3c7b9e7c68bba0e2fd1a7a5630d02509ef90988152",
+    "PYTHON": "c3058daad4c56bd48a04d914ad2a327ee0794f30001929876dede0bba3cb9bb7"
+  },
+  "blind75-valid-parentheses": {
+    "JAVA": "7ebdaf4c2522c4079810e11fe3843f572e1ec3e602fc04631688f2d9cf1f18ec",
+    "CPP": "ceab43d5f67bda8415267f94084a0b1eb006fec2ae7261a2fa14a96e688b0bfc",
+    "PYTHON": "16f3f960466ad50f836422f99ce32a4cc584407970ca42bee8c92f69036893ac"
+  },
+  "blind75-best-time-to-buy-and-sell-stock": {
+    "JAVA": "ebf4465cf16cce19e515784c924658e006540f4382e03feb703227a43ab5f40c",
+    "CPP": "54e3ddd661c40752b1f4bb48a0162db78d5e569af8028783a63ea0cc8b049253",
+    "PYTHON": "7aa00b76b7318daf2754c800b0935f0dc167a811a8363ba2fbf740ed21733646"
+  }
+}
