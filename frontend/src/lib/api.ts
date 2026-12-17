@@ -1,16 +1,24 @@
 import { request } from "./client";
 import type {
   AdminProblem,
+  BattleRoom,
+  BattleView,
   AttachedCase,
   DraftFields,
   Language,
+  LeaderboardEntry,
+  MatchmakingState,
   OwnProfile,
   Page,
   ProblemDetail,
   ProblemSummary,
   Published,
+  Ranking,
   RatingHistory,
+  RecommendationRun,
+  RecommendationSnapshot,
   Skill,
+  SkillProfile,
   SubmissionAccepted,
   SubmissionDetail,
   SubmissionHistory,
@@ -75,7 +83,12 @@ export const api = {
       signal,
     }),
   submit: (
-    body: { problemId: string; language: Language; sourceCode: string },
+    body: {
+      problemId: string;
+      language: Language;
+      sourceCode: string;
+      battleId?: string;
+    },
     key: string,
   ) =>
     request<SubmissionAccepted>({
@@ -105,6 +118,96 @@ export const api = {
     request<Page<SubmissionHistory>>({
       url: "/users/me/submissions",
       params: filters,
+      authRequired: true,
+      signal,
+    }),
+  player: (id: string, signal?: AbortSignal) =>
+    request<Pick<OwnProfile, "id" | "username" | "displayName">>({
+      url: `/users/${encodeURIComponent(id)}`,
+      authRequired: true,
+      signal,
+    }),
+  leaderboard: (page: number, size: number, signal?: AbortSignal) =>
+    request<Page<LeaderboardEntry>>({
+      url: "/leaderboard",
+      params: { page, size },
+      authRequired: true,
+      signal,
+    }),
+  myRanking: (signal?: AbortSignal) =>
+    request<Ranking>({ url: "/users/me/ranking", authRequired: true, signal }),
+  battles: (page: number, signal?: AbortSignal) =>
+    request<Page<BattleView>>({
+      url: "/battles",
+      params: { page, size: 10 },
+      authRequired: true,
+      signal,
+    }),
+  battle: (id: string, signal?: AbortSignal) =>
+    request<BattleView>({
+      url: `/battles/${encodeURIComponent(id)}`,
+      authRequired: true,
+      signal,
+    }),
+  createBattleRoom: () =>
+    request<BattleRoom>({
+      method: "POST",
+      url: "/battles/rooms",
+      authRequired: true,
+    }),
+  joinBattleRoom: (invitation: string) =>
+    request<BattleView>({
+      method: "POST",
+      url: "/battles/rooms/join",
+      data: { invitation },
+      authRequired: true,
+    }),
+  cancelBattle: (id: string) =>
+    request<BattleView>({
+      method: "POST",
+      url: `/battles/${encodeURIComponent(id)}/cancel`,
+      authRequired: true,
+    }),
+  matchmaking: (signal?: AbortSignal) =>
+    request<MatchmakingState>({
+      url: "/matchmaking",
+      authRequired: true,
+      signal,
+    }),
+  joinMatchmaking: () =>
+    request<MatchmakingState>({
+      method: "POST",
+      url: "/matchmaking",
+      authRequired: true,
+    }),
+  leaveMatchmaking: () =>
+    request<MatchmakingState>({
+      method: "DELETE",
+      url: "/matchmaking",
+      authRequired: true,
+    }),
+  skillProfile: (signal?: AbortSignal) =>
+    request<SkillProfile>({
+      url: "/users/me/skills",
+      authRequired: true,
+      signal,
+    }),
+  recommendations: (signal?: AbortSignal) =>
+    request<RecommendationSnapshot>({
+      url: "/users/me/recommendations",
+      authRequired: true,
+      signal,
+    }),
+  refreshRecommendations: () =>
+    request<RecommendationRun>({
+      method: "POST",
+      url: "/users/me/recommendations/refresh",
+      data: {},
+      authRequired: true,
+    }),
+  recommendationRun: (id: string, signal?: AbortSignal) =>
+    request<RecommendationRun>({
+      url: `/users/me/recommendations/runs/${encodeURIComponent(id)}`,
       authRequired: true,
       signal,
     }),

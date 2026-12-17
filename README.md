@@ -99,7 +99,7 @@ npm run dev
 Mở **[http://localhost:5173](http://localhost:5173)**. Dùng đúng hostname `localhost` để khớp origin đăng nhập mặc định. Vite chuyển tiếp `/api` đến Gateway.
 
 - `queued-only` cho phép nộp code và theo dõi hàng đợi. Bài chờ verdict cho đến khi có worker chấm. Sau khi judge đã sẵn sàng, đổi thành `VITE_SUBMISSION_MODE=evaluation` rồi khởi động lại Vite.
-- Các trang Battle, Leaderboard và Recommendations hiện dùng giao diện demo khi `VITE_DEMO_FEATURES=true`. Để thử các API thật của những tính năng này, bật backend tương ứng và dùng Gateway.
+- Các trang Battle, Leaderboard và AI Practice gọi API thật qua Gateway. Bật backend và feature flag tương ứng ở bước 2. Gợi ý vẫn hoạt động ở chế độ dựa trên quy tắc khi chưa bật Gemini.
 
 ### 4. Thêm đề để luyện tập
 

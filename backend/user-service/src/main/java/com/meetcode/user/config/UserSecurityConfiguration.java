@@ -14,12 +14,13 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.web.*;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.RegexRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.cors.*;
 
 @Configuration(proxyBeanMethods = false) @EnableMethodSecurity
 public class UserSecurityConfiguration {
     private static final String USER_ID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+    private static final String USER_PATH = "/api/v1/users/{userId:" + USER_ID + "}";
     @Bean CorsConfigurationSource userCors(AuthSettings settings) {
         var config = new CorsConfiguration();
         config.setAllowedOrigins(settings.allowedOrigins());
@@ -57,8 +58,9 @@ public class UserSecurityConfiguration {
             auth.requestMatchers(HttpMethod.GET, "/api/v1/users/me", "/api/v1/leaderboard", "/api/v1/users/me/ranking")
                     .hasAnyRole("USER", "ADMIN");
             auth.requestMatchers(HttpMethod.PATCH, "/api/v1/users/me").hasAnyRole("USER", "ADMIN");
-            auth.requestMatchers(new RegexRequestMatcher("/api/v1/users/" + USER_ID, "GET"),
-                    new RegexRequestMatcher("/api/v1/users/" + USER_ID + "/rating-history", "GET"))
+            var paths = PathPatternRequestMatcher.withDefaults();
+            auth.requestMatchers(paths.matcher(HttpMethod.GET, USER_PATH),
+                    paths.matcher(HttpMethod.GET, USER_PATH + "/rating-history"))
                     .hasAnyRole("USER", "ADMIN");
             auth.anyRequest().denyAll();
         });

@@ -158,3 +158,95 @@ export interface Published {
   draftRevision: number;
   checksum: string;
 }
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  displayName: string;
+  rating: number;
+}
+
+export interface Ranking {
+  ranked: boolean;
+  rank?: number | null;
+  rating?: number | null;
+}
+
+export interface BattleView {
+  id: string;
+  state: "WAITING" | "ACTIVE" | "FINISHED" | "CANCELLED";
+  problem: Pick<
+    ProblemDetail,
+    | "id"
+    | "version"
+    | "title"
+    | "statement"
+    | "constraints"
+    | "timeLimitMs"
+    | "memoryLimitMb"
+    | "languages"
+  >;
+  participantIds: string[];
+  createdAt: string;
+  expiresAt?: string | null;
+  deadline?: string | null;
+  finishedAt?: string | null;
+  result?: {
+    winnerId?: string | null;
+    winnerSubmissionId?: string | null;
+    reason: string;
+    decidedAt: string;
+  } | null;
+}
+
+export interface BattleRoom {
+  battle: BattleView;
+  invitation: string;
+}
+
+export interface MatchmakingState {
+  state: "IDLE" | "QUEUED" | "RESERVED" | "MATCHED";
+  battleId?: string | null;
+}
+
+export interface SkillProfile {
+  groups: {
+    tier: Tier;
+    skills: {
+      skillId: string;
+      label: string;
+      solvedCount: number;
+      attemptedCount: number;
+      masteryScore?: number | null;
+    }[];
+  }[];
+}
+
+export type RecommendationStatus =
+  | "PENDING"
+  | "RUNNING"
+  | "READY"
+  | "FAILED"
+  | "STALE";
+
+export interface RecommendationRun {
+  runId: string;
+  status: RecommendationStatus;
+}
+
+export interface RecommendationSnapshot {
+  runId?: string | null;
+  status: RecommendationStatus | "EMPTY";
+  stale: boolean;
+  source?: "RULE_BASED" | "AI_RERANKED" | null;
+  generatedAt?: string;
+  items: {
+    problemId: string;
+    problemVersion: number;
+    title: string;
+    difficulty: Difficulty;
+    skillId: string;
+    reason: string;
+  }[];
+}

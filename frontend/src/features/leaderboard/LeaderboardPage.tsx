@@ -1,93 +1,97 @@
 import { useState } from "react";
-import { Avatar, Input, Table, Tag } from "antd";
-import { TrophyOutlined } from "@ant-design/icons";
-import { env } from "../../lib/env";
-import { ComingSoon, DemoNotice, PageHeading } from "../../components/Common";
+import { Table } from "antd";
+import { useQuery } from "@tanstack/react-query";
+import { ErrorPanel, PageHeading } from "../../components/Common";
+import { api } from "../../lib/api";
+import type { LeaderboardEntry } from "../../lib/types";
+import { useAuth } from "../auth/useAuth";
 
-import { demoLeaderboard } from "../../mocks/future";
+const PAGE_SIZE = 20;
+
 export function LeaderboardPage() {
-  const [search, setSearch] = useState("");
-  if (!env.demoFeatures)
-    return (
-      <ComingSoon
-        title="A shared sense of progress"
-        phase="The global leaderboard"
-      />
-    );
-  const players = demoLeaderboard.filter((player) =>
-    player.username.toLowerCase().includes(search.toLowerCase()),
-  );
+  const { user } = useAuth();
+  const [page, setPage] = useState(0);
+  const ranking = useQuery({
+    queryKey: ["private", user?.id, "my-ranking"],
+    queryFn: ({ signal }) => api.myRanking(signal),
+    refetchOnMount: "always",
+  });
+  const leaderboard = useQuery({
+    queryKey: ["private", user?.id, "leaderboard", page],
+    queryFn: ({ signal }) => api.leaderboard(page, PAGE_SIZE, signal),
+    refetchOnMount: "always",
+  });
+
   return (
     <>
       <PageHeading
-        title="A little friendly inspiration."
-        subtitle="Explore a preview of the MeetCode community leaderboard."
+        title="Leaderboard"
+        subtitle="Global Elo rankings from rated battles."
       />
-      <DemoNotice>
-        All ranks and ratings below are synthetic. No leaderboard endpoint is
-        called, and this is not your account's ranking.
-      </DemoNotice>
-      <div className="podium-grid">
-        {demoLeaderboard.slice(0, 3).map((player) => (
-          <div
-            className={`panel podium-card place-${player.rank}`}
-            key={player.rank}
-          >
-            <span className="podium-rank">
-              <TrophyOutlined />#{player.rank}
-            </span>
-            <Avatar
-              size={56}
-              style={{ background: "#eeecff", color: "#635beb" }}
-            >
-              {player.username[0]}
-            </Avatar>
-            <h2>{player.username}</h2>
-            <strong>{player.rating.toLocaleString()}</strong>
-            <small>Sample rating</small>
-          </div>
-        ))}
-      </div>
-      <section className="panel">
-        <div className="section-heading">
-          <h2>
-            Community preview <Tag color="gold">DEMO</Tag>
-          </h2>
-          <Input.Search
-            aria-label="Search demo players"
-            placeholder="Find a sample player"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            style={{ maxWidth: 260 }}
-          />
-        </div>
-        <Table
-          rowKey="rank"
-          dataSource={players}
-          scroll={{ x: 600 }}
-          pagination={{ pageSize: 5, showSizeChanger: false }}
-          columns={[
-            {
-              title: "Rank",
-              dataIndex: "rank",
-              width: 90,
-              render: (rank) => <strong>#{rank}</strong>,
-            },
-            {
-              title: "Coder",
-              dataIndex: "username",
-              render: (username) => (
-                <span className="flex items-center gap-3">
-                  <Avatar size={32}>{username[0]}</Avatar>
-                  <strong>{username}</strong>
-                </span>
-              ),
-            },
-            { title: "Sample rating", dataIndex: "rating" },
-            { title: "Sample battles", dataIndex: "battles" },
-            { title: "Sample wins", dataIndex: "wins" },
-          ]}
+      {ranking.isError ? (
+        <ErrorPanel
+          error={ranking.error}
+          retry={() => void ranking.refetch()}
+          title="Your rank is unavailable"
         />
+      ) : (
+        ranking.data && (
+          <p>
+            {ranking.data.ranked ? (
+              <>
+                Your rank <strong>#{ranking.data.rank}</strong> ·{" "}
+                {ranking.data.rating?.toLocaleString()} Elo
+              </>
+            ) : (
+              "Your account is unranked. Finish a rated battle to enter the standings."
+            )}
+          </p>
+        )
+      )}
+      <section className="panel">
+        {leaderboard.isError ? (
+          <ErrorPanel
+            error={leaderboard.error}
+            retry={() => void leaderboard.refetch()}
+          />
+        ) : (
+          <Table<LeaderboardEntry>
+            rowKey="userId"
+            dataSource={leaderboard.data?.items}
+            loading={leaderboard.isPending}
+            scroll={{ x: 440 }}
+            locale={{ emptyText: "No ranked players yet." }}
+            pagination={{
+              current: page + 1,
+              pageSize: PAGE_SIZE,
+              showSizeChanger: false,
+              total: leaderboard.data?.totalElements,
+              onChange: (nextPage) => setPage(nextPage - 1),
+            }}
+            columns={[
+              {
+                title: "Rank",
+                dataIndex: "rank",
+                width: 90,
+                render: (rank: number) => <strong>#{rank}</strong>,
+              },
+              {
+                title: "Player",
+                render: (_, player) => (
+                  <>
+                    <strong>{player.displayName || player.username}</strong>{" "}
+                    <span>@{player.username}</span>
+                  </>
+                ),
+              },
+              {
+                title: "Elo",
+                dataIndex: "rating",
+                render: (rating: number) => rating.toLocaleString(),
+              },
+            ]}
+          />
+        )}
       </section>
     </>
   );

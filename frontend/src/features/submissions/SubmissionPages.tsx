@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Alert, Button, Descriptions, Input, Select, Table, Tag } from "antd";
+import { Alert, Button, Descriptions, Select } from "antd";
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -29,19 +29,20 @@ import {
   isTerminal,
   languageNames,
   languageOptions,
-  shortId,
   titleCase,
 } from "../../lib/presentation";
-import { submissionStates, type SubmissionHistory } from "../../lib/types";
+import { submissionStates } from "../../lib/types";
+import { useDebounced } from "../../lib/useDebounced";
+import { SubmissionHistoryTable } from "./SubmissionHistoryTable";
+import { useProblemTitle } from "./useProblemTitle";
 import { pollInterval, POLLING_DEADLINE_MS } from "./polling";
 const CodeEditor = lazy(() => import("../../components/CodeEditor"));
 export function SubmissionHistoryPage() {
-  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [problem, setProblem] = useState(params.get("problemId") || "");
+  const [problemSearch, setProblemSearch] = useState("");
+  const titlePrefix = useDebounced(problemSearch.trim().slice(0, 100));
   const filters = {
     page: Math.max(0, Number(params.get("page")) || 0),
-    size: 20,
     problemId: params.get("problemId") || undefined,
     language: params.get("language") || undefined,
     status: params.get("status") || undefined,
@@ -54,10 +55,22 @@ export function SubmissionHistoryPage() {
       if (name !== "page") next.delete("page");
       return next;
     });
-  const query = useQuery({
-    queryKey: ["private", user?.id, "history", filters],
-    queryFn: ({ signal }) => api.history(filters, signal),
+  const problemOptions = useQuery({
+    queryKey: ["public", "problem-picker", titlePrefix],
+    queryFn: ({ signal }) => api.problems({ q: titlePrefix, size: 20 }, signal),
   });
+  const selectedProblem = useProblemTitle(filters.problemId);
+  const options = problemOptions.data?.items.map(({ id, title }) => ({
+    value: id,
+    label: title,
+  })) ?? [];
+  if (filters.problemId && !options.some(({ value }) => value === filters.problemId)) {
+    options.unshift({
+      value: filters.problemId,
+      label: selectedProblem.data ??
+        (selectedProblem.isPending ? "Loading problem…" : "Problem unavailable"),
+    });
+  }
   return (
     <>
       <PageHeading
@@ -73,13 +86,19 @@ export function SubmissionHistoryPage() {
       />
       <section className="panel">
         <div className="history-filters">
-          <Input.Search
-            aria-label="Filter by problem ID"
-            placeholder="Problem ID"
-            value={problem}
-            onChange={(event) => setProblem(event.target.value)}
-            onSearch={(value) => change("problemId", value.trim())}
+          <Select
+            aria-label="Filter by problem name"
+            placeholder="Find a problem by name"
             allowClear
+            value={filters.problemId}
+            loading={problemOptions.isFetching}
+            showSearch={{ filterOption: false, onSearch: setProblemSearch }}
+            options={options}
+            onChange={(value) => {
+              setProblemSearch("");
+              change("problemId", value);
+            }}
+            notFoundContent={problemOptions.isError ? "Problems unavailable" : "No problems found"}
           />
           <Select
             aria-label="Submission status"
@@ -101,62 +120,10 @@ export function SubmissionHistoryPage() {
             onChange={(value) => change("language", value)}
           />
         </div>
-        {query.isError ? (
-          <ErrorPanel error={query.error} retry={() => void query.refetch()} />
-        ) : (
-          <Table<SubmissionHistory>
-            rowKey="id"
-            loading={query.isPending}
-            dataSource={query.data?.items}
-            scroll={{ x: 760 }}
-            locale={{
-              emptyText:
-                "No submissions yet. Your first attempt starts in the problem library.",
-            }}
-            pagination={{
-              current: filters.page + 1,
-              pageSize: 20,
-              total: query.data?.totalElements,
-              showSizeChanger: false,
-              onChange: (page) => change("page", String(page - 1)),
-            }}
-            columns={[
-              {
-                title: "Submission",
-                dataIndex: "id",
-                render: (id) => (
-                  <Link to={`/submissions/${id}`}>{shortId(id)}</Link>
-                ),
-              },
-              {
-                title: "Problem",
-                dataIndex: "problemId",
-                render: (id, row) => (
-                  <Link to={`/problems/${id}`}>
-                    Problem {shortId(id)} <Tag>v{row.problemVersion}</Tag>
-                  </Link>
-                ),
-              },
-              {
-                title: "Language",
-                dataIndex: "language",
-                render: (language) =>
-                  languageNames[language as keyof typeof languageNames] ||
-                  language,
-              },
-              {
-                title: "Status",
-                dataIndex: "status",
-                render: (status) => <StatusTag value={status} />,
-              },
-              {
-                title: "Submitted",
-                dataIndex: "submittedAt",
-                render: dateTime,
-              },
-            ]}
-          />
-        )}
+        <SubmissionHistoryTable
+          {...filters}
+          onPageChange={(page) => change("page", page ? String(page) : undefined)}
+        />
       </section>
     </>
   );
@@ -193,6 +160,7 @@ export function SubmissionResultPage() {
       ),
     refetchIntervalInBackground: false,
   });
+  const problem = useProblemTitle(query.data?.problemId);
   const source = useQuery({
     queryKey: ["private", user?.id, "submission-source", submissionId],
     queryFn: ({ signal }) => api.submission(submissionId, true, signal),
@@ -208,17 +176,26 @@ export function SubmissionResultPage() {
       />
     );
   const result = query.data!;
+  const knownTitle = typeof location.state?.title === "string" ? location.state.title : undefined;
+  const problemTitle = problem.data ?? knownTitle ??
+    (problem.isPending ? "Loading problem…" : "Problem unavailable");
   const pending = isPending(result.status);
   const accepted = result.status === "ACCEPTED";
   return (
     <>
       <PageHeading
         title="Submission result"
-        subtitle={`Problem ${shortId(result.problemId)} · ${languageNames[result.language]} · Version ${result.problemVersion}`}
+        subtitle={`${problemTitle} · ${languageNames[result.language]} · Version ${result.problemVersion}`}
         extra={
-          <Link to={`/problems/${result.problemId}`}>
-            <Button>Back to problem</Button>
-          </Link>
+          typeof location.state?.battleId === "string" ? (
+            <Link to={`/battle/${location.state.battleId}`}>
+              <Button>Back to battle</Button>
+            </Link>
+          ) : (
+            <Link to={`/problems/${result.problemId}`}>
+              <Button>Back to problem</Button>
+            </Link>
+          )
         }
       />
       {location.state?.requestedVersion &&
@@ -331,16 +308,16 @@ export function SubmissionResultPage() {
             column={1}
             items={[
               {
-                key: "id",
-                label: "Submission",
-                children: <code className="wrap-id">{result.id}</code>,
+                key: "submitted-by",
+                label: "Submitted by",
+                children: user?.displayName || user?.username,
               },
               {
                 key: "problem",
                 label: "Problem",
                 children: (
                   <Link to={`/problems/${result.problemId}`}>
-                    {shortId(result.problemId)}
+                    {problemTitle}
                   </Link>
                 ),
               },
