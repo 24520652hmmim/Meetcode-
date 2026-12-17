@@ -260,6 +260,12 @@ function WorkspaceEditor({
           pathKey={key}
         />
       </Suspense>
+      {template.code === "" && (
+        <p className="editor-draft-hint">
+          Write the full program. Read stdin and write the answer to stdout.
+          {language === "JAVA" && " Use public class Main."}
+        </p>
+      )}
       <div className="editor-actions">
         <Tooltip title="Reset only this language draft">
           <Button
@@ -269,7 +275,9 @@ function WorkspaceEditor({
               modal.confirm({
                 title: "Reset your code?",
                 content:
-                  "This replaces the current language draft with the published starter template.",
+                  template.code === ""
+                    ? "This clears your code for the selected language."
+                    : "This replaces the current language draft with the published starter template.",
                 okText: "Reset template",
                 onOk: () => update(template.code),
               })

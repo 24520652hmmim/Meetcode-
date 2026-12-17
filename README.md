@@ -103,7 +103,7 @@ Mở **[http://localhost:5173](http://localhost:5173)**. Dùng đúng hostname `
 
 ### 4. Thêm đề để luyện tập
 
-Danh mục trên môi trường mới có thể trống. Admin có thể tạo và publish đề tại `/admin/problems`. Repo cũng có **7.000 cặp input/output cho 70 bài Blind 75** tại [seeds/blind75/cases](seeds/blind75/cases). Để đưa dữ liệu vào hệ thống, làm theo [hướng dẫn import Blind 75](seeds/blind75/README.md). Importer cần tài khoản có quyền `ADMIN`. Xem [quy trình cấp quyền local](docs/phase-04/OPERATIONS.md) nếu chưa có tài khoản admin.
+Danh mục trên môi trường mới có thể trống. Admin có thể tạo và publish đề tại `/admin/problems`. Repo cũng có **7.500 cặp input/output cho 75 bài Blind 75** tại [seeds/blind75/cases](seeds/blind75/cases). Để đưa dữ liệu vào hệ thống, làm theo [hướng dẫn import Blind 75](seeds/blind75/README.md). Importer cần tài khoản có quyền `ADMIN`. Editor của các bài Blind 75 mở trống. Người dùng tự viết chương trình đọc stdin và in đáp án ra stdout. Nếu đã seed phiên bản có code mẫu, dùng `--templates-only` để bỏ code mẫu và giữ bộ testcase hiện có. Xem [quy trình cấp quyền local](docs/phase-04/OPERATIONS.md) nếu chưa có tài khoản admin.
 
 ## Địa chỉ local
 

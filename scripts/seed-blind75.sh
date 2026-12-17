@@ -25,37 +25,49 @@ done < "$catalog" > "$smoke_dir/slugs"
 [[ $(sort -u "$smoke_dir/slugs" | wc -l | tr -d '[:space:]') == 75 ]] || die 'Duplicate seed slug'
 
 generator="$ROOT/seeds/blind75/generate.py"
-dsa_repo="${MEETCODE_DSA_REPO:?Set MEETCODE_DSA_REPO to the local DSA git checkout}"
-generator_args=(--dsa-repo "$dsa_repo")
-
+available=false
+selected=''
 validate=false
-if [[ ${1:-} == --validate ]]; then
-    validate=true
-    shift
-fi
+templates_only=false
+case ${1:-} in
+    --validate) validate=true; shift ;;
+    --templates-only) templates_only=true; shift ;;
+esac
 case ${1:-} in
     --available)
         [[ $# == 1 ]] || die 'Expected only --available'
-        generator_args+=(--available)
+        available=true
         ;;
     --problem)
         [[ $# == 2 ]] || die 'Expected one problem slug'
-        awk -v slug="$2" '$0==slug { found=1 } END { exit !found }' "$smoke_dir/slugs" || die 'Unknown Blind 75 slug'
-        generator_args+=(--problem "$2")
+        selected=$2
+        awk -v slug="$selected" '$0==slug { found=1 } END { exit !found }' "$smoke_dir/slugs" || die 'Unknown Blind 75 slug'
         ;;
     '')
         [[ $# == 0 ]] || die 'Expected a nonempty argument'
         ;;
     *)
-        die 'Usage: seed-blind75.sh [--validate] [--available | --problem blind75-<slug>]'
+        die 'Usage: seed-blind75.sh [--validate | --templates-only] [--available | --problem blind75-<slug>]'
         ;;
 esac
 
 if [[ $validate == true ]]; then
+    dsa_repo="${MEETCODE_DSA_REPO:?Set MEETCODE_DSA_REPO to the local DSA git checkout}"
+    generator_args=(--dsa-repo "$dsa_repo")
+    if [[ $available == true ]]; then
+        generator_args+=(--available)
+    elif [[ -n $selected ]]; then
+        generator_args+=(--problem "$selected")
+    fi
     python3 "$generator" "${generator_args[@]}"
     exit 0
 fi
-python3 "$generator" "${generator_args[@]}" --output "$smoke_dir/cases"
+
+cases_dir="$ROOT/seeds/blind75/cases"
+while IFS= read -r slug; do
+    [[ -z $selected || $slug == "$selected" ]] || continue
+    [[ -f "$cases_dir/$slug/settings.json" ]] || die "Missing checked-in cases for $slug"
+done < "$smoke_dir/slugs"
 
 smoke_port "${GATEWAY_PORT:-8080}"
 gateway="http://127.0.0.1:${GATEWAY_PORT:-8080}"
@@ -81,7 +93,7 @@ existing="$smoke_dir/existing"
 : > "$existing"
 page=0
 while true; do
-    call GET "/api/v1/admin/problems?page=$page&size=50" 200
+    call GET "/api/v1/admin/problems?page=$page&size=100" 200
     jq -c '.data.items[] | select(.slug | startswith("blind75-"))' "$response" >> "$existing"
     [[ $(jq -r '.data.hasNext' "$response") == true ]] || break
     page=$((page + 1))
@@ -113,6 +125,19 @@ public class Main {
 }
 JAVA
 
+jq -n --rawfile python "$smoke_dir/python" --rawfile cpp "$smoke_dir/cpp" --rawfile java "$smoke_dir/java" \
+    '{PYTHON:$python, CPP:$cpp, JAVA:$java}' > "$smoke_dir/legacy-templates"
+
+uses_previous_starters() {
+    local slug=$1 record=$2 language expected actual
+    for language in PYTHON CPP JAVA; do
+        expected=$(jq -er --arg slug "$slug" --arg language "$language" \
+            '.[$slug][$language] // empty' "$ROOT/seeds/blind75/legacy-template-hashes.json") || return 1
+        actual=$(jq -je --arg language "$language" '.draft.templates[$language] | strings' <<< "$record" | sha256)
+        [[ $actual == "$expected" ]] || return 1
+    done
+}
+
 attach_case() {
     local visibility=$1 fixture=$2
     call POST "$problem/test-cases" 201 -H "If-Match: \"$revision\"" \
@@ -125,26 +150,35 @@ attach_case() {
 while IFS='|' read -r difficulty skills title statement remainder; do
     [[ $difficulty != \#* ]] || continue
     slug=$(slug_for "$title")
-    [[ -f "$smoke_dir/cases/$slug/settings.json" ]] || continue
+    [[ -z $selected || $slug == "$selected" ]] || continue
+    [[ -f "$cases_dir/$slug/settings.json" ]] || continue
     record=$(jq -c --arg slug "$slug" 'select(.slug == $slug)' "$existing")
-    if [[ -n $record ]] && jq -e '
-        .status == "PUBLISHED" and (.testCaseIds | length) == 100 and .draftRevision == (.publishedVersion + 1)
+    if [[ $templates_only == true ]] && ! jq -e '
+        (.status == "DRAFT" or .status == "PUBLISHED") and (.testCaseIds | type == "array" and length == 100)
     ' <<< "$record" >/dev/null; then
-        printf 'Skip existing %s\n' "$slug"
+        printf 'Skip %s (no complete seed to update)\n' "$slug"
         continue
     fi
 
     body="$smoke_dir/body"
     jq -nc --arg slug "$slug" --arg title "$title" --arg difficulty "$difficulty" --arg skills "$skills" \
-        --arg statement "$statement" --slurpfile settings "$smoke_dir/cases/$slug/settings.json" --rawfile python "$smoke_dir/python" \
-        --rawfile cpp "$smoke_dir/cpp" --rawfile java "$smoke_dir/java" '{
+        --arg statement "$statement" --slurpfile settings "$cases_dir/$slug/settings.json" \
+        '{
             slug:$slug, title:$title,
             statement:($statement + "\n\nRead from standard input and print to standard output. Values on a line are separated by one space unless specified."),
             constraints:$settings[0].constraints,
             difficulty:$difficulty, skillIds:($skills | split(",")),
-            languages:["PYTHON","CPP","JAVA"], templates:{PYTHON:$python,CPP:$cpp,JAVA:$java},
+            languages:["PYTHON","CPP","JAVA"], templates:{PYTHON:"",CPP:"",JAVA:""},
             timeLimitMs:$settings[0].timeLimitMs, memoryLimitMb:256, comparisonMode:"EXACT"
         }' > "$body"
+
+    if [[ -n $record ]] && jq -e --slurpfile request "$body" '
+        .status == "PUBLISHED" and (.testCaseIds | length) == 100 and .draftRevision == (.publishedVersion + 1)
+        and .draft == ($request[0] | del(.slug))
+    ' <<< "$record" >/dev/null; then
+        printf 'Skip existing %s\n' "$slug"
+        continue
+    fi
 
     attached=0
     if [[ -n $record ]]; then
@@ -152,13 +186,27 @@ while IFS='|' read -r difficulty skills title statement remainder; do
         if ! jq -e --slurpfile request "$body" '(.status == "DRAFT" or .status == "PUBLISHED")
             and .draft == ($request[0] | del(.slug))
             and (.testCaseIds | type == "array" and length <= 100)' <<< "$record" >/dev/null; then
-            if jq -e --arg slug "$slug" --slurpfile request "$body" '
+            if jq -e --slurpfile request "$body" --slurpfile legacy "$smoke_dir/legacy-templates" '
+                (.status == "DRAFT" or .status == "PUBLISHED")
+                and (.testCaseIds | type == "array" and length <= 100)
+                and .draft == ($request[0] | del(.slug) | .templates = $legacy[0])
+            ' <<< "$record" >/dev/null; then
+                needs_patch=true
+            elif jq -e --slurpfile request "$body" '
+                (.status == "DRAFT" or .status == "PUBLISHED")
+                and (.testCaseIds | type == "array" and length <= 100)
+                and (.draft | del(.templates)) == ($request[0] | del(.slug, .templates))
+            ' <<< "$record" >/dev/null && uses_previous_starters "$slug" "$record"; then
+                needs_patch=true
+            elif [[ $templates_only == false ]] && jq -e --arg slug "$slug" \
+                --slurpfile request "$body" --slurpfile legacy "$smoke_dir/legacy-templates" '
                 (.status == "DRAFT" or .status == "PUBLISHED")
                 and (.draft.statement == $request[0].statement or ($slug == "blind75-climbing-stairs" and
                     .draft.statement == ("Read n, between 0 and 45. Print the number of ordered ways to reach step n using moves of one or two steps. Staying on step zero counts as one way.\n\nRead from standard input and print to standard output. Values on a line are separated by one space unless specified.")))
                 and .draft.constraints == "Inputs follow the format in the statement. Unless specified otherwise, results fit in signed 64-bit arithmetic."
                 and .draft.timeLimitMs == 2000
-                and (.draft | del(.statement, .constraints, .timeLimitMs)) == ($request[0] | del(.slug, .statement, .constraints, .timeLimitMs))
+                and (.draft | del(.statement, .constraints, .timeLimitMs)) ==
+                    ($request[0] | del(.slug, .statement, .constraints, .timeLimitMs) | .templates = $legacy[0])
                 and (.testCaseIds | type == "array" and length <= 3)
             ' <<< "$record" >/dev/null; then
                 needs_patch=true
@@ -177,7 +225,7 @@ while IFS='|' read -r difficulty skills title statement remainder; do
     problem="/api/v1/problems/$id"
     revision=$(jq -er '.draftRevision | numbers' <<< "$record")
     if [[ $needs_patch == true ]]; then
-        jq '{statement, constraints, timeLimitMs}' "$body" > "$smoke_dir/patch"
+        jq '{statement, constraints, timeLimitMs, templates}' "$body" > "$smoke_dir/patch"
         call PATCH "$problem" 200 -H "If-Match: \"$revision\"" -H 'Content-Type: application/json' --data-binary "@$smoke_dir/patch"
         revision=$(jq -er '.data.draftRevision | numbers' "$response")
     fi
@@ -185,7 +233,7 @@ while IFS='|' read -r difficulty skills title statement remainder; do
         printf -v fixture '%03d' "$index"
         visibility=HIDDEN
         if (( index == 0 )); then visibility=PUBLIC; fi
-        attach_case "$visibility" "$smoke_dir/cases/$slug/$fixture"
+        attach_case "$visibility" "$cases_dir/$slug/$fixture"
     done
     call POST "$problem/publish" 200 -H "If-Match: \"$revision\""
     printf 'Published %s\n' "$slug"

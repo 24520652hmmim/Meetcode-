@@ -860,7 +860,7 @@ def generate_artifacts(number, fields, repo, build_dir):
         label = f"{slug_value} case {position:03}"
         answer = reference.answer(command, input_text, label)
         if answer != expected:
-            raise ValueError(f"{label}: DSA output disagrees with the MeetCode oracle")
+            raise ValueError(f"{label}: reference output disagrees with the MeetCode oracle")
         crosscheck(number, input_text, answer)
         for extension, value in (("in", input_text), ("out", answer)):
             data = (value + "\n").encode("utf-8")
@@ -900,8 +900,9 @@ def main():
     if args.available:
         entries = {name: item for name, item in entries.items() if name not in missing}
         print(f"Excluded problems without DSA references: {', '.join(missing)}", flush=True)
-    elif missing:
-        parser.error("missing compatible DSA references for " + ", ".join(missing))
+    elif unavailable := [name for name, (index, _) in entries.items()
+                         if index not in reference.REFERENCES and index not in reference.LOCAL_REFERENCES]:
+        parser.error("missing references for " + ", ".join(unavailable))
 
     repo = args.dsa_repo.resolve()
     reference.check_checkout(repo)
@@ -921,7 +922,7 @@ def main():
                     failed.append(name)
                     print(f"{name}: {error}", file=sys.stderr, flush=True)
                 else:
-                    print(f"{name}: {CASES} cases agree with the DSA reference", flush=True)
+                    print(f"{name}: {CASES} cases agree with the reference", flush=True)
     if failed:
         parser.exit(1, "No artifacts written. Failed for: " + ", ".join(sorted(failed)) + "\n")
 

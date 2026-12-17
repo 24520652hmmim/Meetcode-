@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <bitset>
 #include <climits>
 #include <cmath>
@@ -156,6 +157,25 @@ void solve() {
     vector<int> changes;
     for (size_t i = 1; i < prices.size(); ++i) changes.push_back(prices[i] - prices[i - 1]);
     cout << (changes.empty() ? 0 : max(0, Solution().maxSubArray(changes)));
+#elif PROBLEM == 3
+    auto nums = counted();
+    sort(nums.begin(), nums.end());
+    cout << (adjacent_find(nums.begin(), nums.end()) != nums.end());
+#elif PROBLEM == 4
+    auto nums = counted<long long>();
+    vector<long long> result(nums.size(), 0);
+    int zeroes = count(nums.begin(), nums.end(), 0);
+    if (zeroes < 2) {
+        __int128 product = 1;
+        for (long long value : nums) {
+            if (value != 0) product *= value;
+        }
+        for (size_t i = 0; i < nums.size(); ++i) {
+            if (nums[i] == 0) result[i] = static_cast<long long>(product);
+            else if (zeroes == 0) result[i] = static_cast<long long>(product / nums[i]);
+        }
+    }
+    emit(result);
 #elif PROBLEM == 5
     auto nums = counted(); cout << Solution().maxSubArray(nums);
 #elif PROBLEM == 6
@@ -174,6 +194,10 @@ void solve() {
     for (int value : flatten(triples)) cout << ' ' << value;
 #elif PROBLEM == 10
     auto nums = counted(); cout << Solution().maxArea(nums);
+#elif PROBLEM == 11
+    auto a = static_cast<uint32_t>(read<int32_t>());
+    auto b = static_cast<uint32_t>(read<int32_t>());
+    cout << bit_cast<int32_t>(a + b);
 #elif PROBLEM == 12
     cout << Solution().hammingWeight(read<uint32_t>());
 #elif PROBLEM == 13
@@ -200,6 +224,21 @@ void solve() {
 #elif PROBLEM == 20
     auto word = read<string>(); auto dictionary = counted<string>();
     cout << Solution().wordBreak(word, dictionary);
+#elif PROBLEM == 21
+    int n = read(), target = read();
+    auto nums = values(n);
+    vector<long long> memo(target + 1, -1);
+    memo[0] = 1;
+    auto ways = [&](auto&& self, int remaining) -> long long {
+        auto& result = memo[remaining];
+        if (result != -1) return result;
+        result = 0;
+        for (int value : nums) {
+            if (value <= remaining) result += self(self, remaining - value);
+        }
+        return result;
+    };
+    cout << ways(ways, target);
 #elif PROBLEM == 22 || PROBLEM == 23
     auto nums = counted(); cout << Solution().rob(nums);
 #elif PROBLEM == 24
@@ -462,6 +501,21 @@ void solve() {
     };
     auto solution = Solution{};
     cout << solution.lowestCommonAncestor(root, lookup(p), lookup(q))->val;
+#elif PROBLEM == 74
+    int n = read(), k = read();
+    map<int, int> counts;
+    for (int value : values(n)) ++counts[value];
+    map<int, vector<int>, greater<int>> buckets;
+    for (auto [value, frequency] : counts) buckets[frequency].push_back(value);
+    vector<int> result;
+    for (const auto& [frequency, group] : buckets) {
+        for (int value : group) {
+            if (static_cast<int>(result.size()) == k) break;
+            result.push_back(value);
+        }
+        if (static_cast<int>(result.size()) == k) break;
+    }
+    emit(result);
 #elif PROBLEM == 71 || PROBLEM == 72 || PROBLEM == 75
     int n = read(); vector<long long> answers;
 #if PROBLEM == 71
