@@ -1,0 +1,8 @@
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+meetcode:
+  problem:
+    migrations-enabled: ${PROBLEM_MIGRATIONS_ENABLED:true}

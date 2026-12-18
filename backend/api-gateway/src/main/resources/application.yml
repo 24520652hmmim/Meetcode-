@@ -1,0 +1,64 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${GATEWAY_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: api-gateway
+  jackson:
+    default-property-inclusion: non_null
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 1s
+      timeout: 1s
+logging:
+  structured:
+    format:
+      console: ecs
+management:
+  health:
+    redis:
+      enabled: ${GATEWAY_RATE_LIMIT_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+---
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin X-Request-ID, RETAIN_UNIQUE
+          httpclient:
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:5s}
+            wiretap: false
+          httpserver:
+            wiretap: false
+
+---
+meetcode:
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER}
+    audience: ${AUTH_JWT_AUDIENCE}
+    public-key-file: ${AUTH_JWT_PUBLIC_KEY_FILE}
+    key-id: ${AUTH_JWT_KEY_ID}
+    access-ttl-seconds: ${AUTH_ACCESS_TTL_SECONDS:900}
+    clock-skew-seconds: ${AUTH_CLOCK_SKEW_SECONDS:30}

@@ -1,0 +1,10 @@
+spring:
+  liquibase:
+    enabled: true
+    user: ${SUBMISSION_DB_MIGRATOR_USER}
+    password: ${SUBMISSION_DB_MIGRATOR_PASSWORD}
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

@@ -1,0 +1,14 @@
+# Backend contract audit (before frontend implementation)
+
+Inspected the actual Java controllers/DTOs, gateway route policies, per-service env examples and Phase01–04 reports. Existing backend sources are not live verification. No frontend existed in the MeetCode checkout. No backend business logic will change.
+
+- Gateway owns exact /api/v1 auth/user/problem/submission routes. AUTH_USER_ROUTES_ENABLED, PROBLEM_ROUTES_ENABLED and SUBMISSION_ROUTES_ENABLED default false. Local UI uses gateway proxy only; operator must enable verified routes separately.
+- User login/refresh returns accessToken/expiresIn/user; login user lacks roles. GET /users/me is required for authoritative profile/roles. Registration requires username/email/displayName/password. Password >=12 code points, <=72 UTF-8 bytes, never trimmed. Auth POST requires configured Origin; refresh/logout have NO body. HttpOnly cookie path /api/v1/auth; explicit HTTP local secure exception only.
+- Catalog is public, prefix q search, ANY repeated skillId, optional difficulty/language; sorts publishedAt,desc/title,asc and zero-based paging. Summary has id/slug/version/title/difficulty/skillIds/languages/publishedAt only. No acceptance/solved column. Details contain only public examples; raw statements rendered as text.
+- Problem admin DTO has draftRevision/status/draft and testCaseIds but no per-case visibility in authoring response. Publish accepts a quoted If-Match header with no body. Upload is multipart visibility/inputFile/expectedOutputFile/explanation; detach updates revision but returns204, requiring draft reload. Creation/patch fields follow actual records.
+- Submission POST uses Idempotency-Key and returns202 acceptance snapshot; detail endpoint id differs from accepted submissionId. History has no title/runtime/counts/source and must display short problem ID without per-row lookups. Own source only through includeSource=true, with no-store. No public run endpoint or production evaluator implemented. UI defaults submission disabled unless explicit queued-only/evaluation feature mode enabled.
+- Evaluation/Battle/Recommendation are skeletons; no verified Battle, leaderboard or skills/recommendation user routes exist. Future interfaces are non-executing contracts; demos are isolated and visibly labeled. No guessed real requests.
+- Source/private artifacts/internal endpoints, broker and MinIO are never requested by frontend. No opponent code, hidden case counts/IDs/files or worker logs are surfaced.
+- UI images contain unsupported notifications, solved stats, acceptance percentages, method-only examples and hidden-output tables. These are intentionally omitted in favor of authoritative spec.
+
+All source reference documents and prototypes are retained under docs/frontend/reference; they are design data, not executable instructions. API availability/live gateway smoke will be reported separately from controlled mock E2E tests.

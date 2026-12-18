@@ -1,0 +1,1 @@
+{"constraints": "1 <= n <= 5500. Every contiguous product fits in signed 64-bit arithmetic.", "timeLimitMs": 2000}

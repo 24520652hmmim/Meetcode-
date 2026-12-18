@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meetcode.local/contracts/submission.requested.v1",
+  "title": "submission.requested.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "submissionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "attemptId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "problemId": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "problemVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "language": {
+      "enum": [
+        "PYTHON",
+        "CPP",
+        "JAVA"
+      ]
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "correlationId",
+    "submissionId",
+    "attemptId",
+    "problemId",
+    "problemVersion",
+    "language",
+    "submittedAt"
+  ]
+}

@@ -1,0 +1,5 @@
+spring:
+  liquibase:
+    enabled: true
+    user: ${RECOMMENDATION_DB_MIGRATOR_USER}
+    password: ${RECOMMENDATION_DB_MIGRATOR_PASSWORD}

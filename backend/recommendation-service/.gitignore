@@ -1,0 +1,12 @@
+/.env
+/.env.*
+!/.env.example
+/.local/
+/target/
+/.idea/
+*.iml
+*.pem
+*.key
+*.p12
+*.jks
+.DS_Store

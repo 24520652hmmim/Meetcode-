@@ -1,0 +1,13 @@
+spring:
+  liquibase:
+    enabled: true
+    user: ${USER_DB_MIGRATOR_USER}
+    password: ${USER_DB_MIGRATOR_PASSWORD}
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+meetcode:
+  auth:
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}

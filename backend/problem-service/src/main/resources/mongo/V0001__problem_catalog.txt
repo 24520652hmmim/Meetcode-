@@ -1,0 +1,6 @@
+V0001 immutable Problem catalog migration
+Collections: problems, problem_versions, tags, test_case_metadata, schema_migrations.
+UUID identifiers are canonical strings; version is positive signed int64.
+Unique slug; unique problemId/version. Indexes: catalog_difficulty, catalog_skill (one array), catalog_title_prefix, catalog_published, cases_problem, tags_active_tier_label.
+Taxonomy v1: FUNDAMENTAL array,string,sorting; INTERMEDIATE hash-table,math,depth-first-search,breadth-first-search,binary-search,two-pointers; ADVANCED dynamic-programming,divide-and-conquer,backtracking,game-theory,trie,union-find,segment-tree,quickselect.
+Seed uses setOnInsert; never overwrite administrator label/tier/active changes.

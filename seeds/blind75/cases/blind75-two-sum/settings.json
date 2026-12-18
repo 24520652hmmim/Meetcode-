@@ -1,0 +1,1 @@
+{"constraints": "2 <= n <= 40000. Values and target fit in signed 32-bit arithmetic.", "timeLimitMs": 1500}
