@@ -5,6 +5,7 @@ import com.meetcode.common.ApiResponse;
 import com.meetcode.evaluation.config.EvaluationSettings;
 import com.meetcode.evaluation.domain.Deadline;
 import com.meetcode.evaluation.domain.Evaluation.*;
+import com.meetcode.evaluation.exception.ApiException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
@@ -60,6 +61,17 @@ public final class InternalJudgeClient implements JudgeData, AutoCloseable {
                 .queryParam("version", job.problemVersion()).build().encode().toUri();
         return data(get(uri, settings.problemServiceToken(), "application/json", job, JSON_LIMIT, deadline,
                 FailureCode.ARTIFACT_UNAVAILABLE), Manifest.class, FailureCode.ARTIFACT_UNAVAILABLE);
+    }
+
+    public Manifest previewManifest(Job job, Deadline deadline) throws InterruptedException {
+        URI uri = path(settings.problemBaseUrl(), "internal", "v1", "problems", job.problemId(), "preview-data")
+                .queryParam("version", job.problemVersion()).build().encode().toUri();
+        var response = get(uri, settings.problemServiceToken(), "application/json", job, JSON_LIMIT, deadline,
+                FailureCode.ARTIFACT_UNAVAILABLE);
+        if (response.statusCode() == 404) throw new ApiException(404, "PROBLEM_NOT_FOUND", "Published problem not found");
+        if (response.statusCode() == 409)
+            throw new ApiException(409, "PROBLEM_VERSION_CHANGED", "Reload the problem to run its current version");
+        return data(response, Manifest.class, FailureCode.ARTIFACT_UNAVAILABLE);
     }
 
     @Override

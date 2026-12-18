@@ -15,6 +15,8 @@ import { normalizeError, type ApiError } from "../../lib/errors";
 import { useAuth } from "../auth/useAuth";
 import { ProblemSubmissionHistory } from "../submissions/SubmissionHistoryTable";
 import { draftKey, draftStore } from "./drafts";
+import { CodeRunPanel } from "./CodeRunPanel";
+import { PublicExamples } from "./PublicExamples";
 import {
   DifficultyTag,
   ErrorPanel,
@@ -86,20 +88,7 @@ export function WorkspacePage() {
                   <div className="statement-content">
                     <p className="plain-content">{problem.statement}</p>
                     <h2>Public examples</h2>
-                    {problem.examples.length ? (
-                      problem.examples.map((example, index) => (
-                        <div className="example-card" key={index}>
-                          <strong>Example {index + 1}</strong>
-                          <label>Input</label>
-                          <pre>{example.input}</pre>
-                          <label>Expected output</label>
-                          <pre>{example.expectedOutput}</pre>
-                          {example.explanation && <p>{example.explanation}</p>}
-                        </div>
-                      ))
-                    ) : (
-                      <p>No public examples available.</p>
-                    )}
+                    <PublicExamples examples={problem.examples} />
                   </div>
                 ),
               },
@@ -342,11 +331,14 @@ function WorkspaceEditor({
             title="Queued-only mode"
             description="A submission can be accepted into the queue without receiving a verdict. No production evaluator is configured in this backend phase."
           />
-        ) : (
-          <p>
-            Standard input / standard output. Public examples are references,
-            not an executable preview. Hidden tests stay private.
-          </p>
+        ) : null}
+        {user && env.submissionMode === "evaluation" && (
+          <CodeRunPanel
+            problem={problem}
+            language={language}
+            code={code}
+            submitting={pending}
+          />
         )}
         {error && (
           <div className="mt-4">

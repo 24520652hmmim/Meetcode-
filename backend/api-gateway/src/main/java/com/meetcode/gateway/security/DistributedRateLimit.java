@@ -3,6 +3,7 @@ package com.meetcode.gateway.security;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meetcode.common.ApiResponse;
 import com.meetcode.common.CorrelationIds;
+import com.meetcode.gateway.config.GatewayConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -37,16 +38,19 @@ public class DistributedRateLimit implements GlobalFilter, Ordered {
     private final int login;
     private final int submit;
     private final int refresh;
+    private final int run;
 
     public DistributedRateLimit(ReactiveStringRedisTemplate redis, ObjectMapper json,
             @Value("${GATEWAY_LOGIN_PER_MINUTE:30}") int login, @Value("${GATEWAY_SUBMIT_PER_MINUTE:20}") int submit,
-            @Value("${GATEWAY_AI_REFRESH_PER_MINUTE:6}") int refresh) {
-        if (login < 1 || submit < 1 || refresh < 1) throw new IllegalArgumentException("Rate limits must be positive");
+            @Value("${GATEWAY_AI_REFRESH_PER_MINUTE:6}") int refresh,
+            @Value("${GATEWAY_CODE_RUNS_PER_MINUTE:10}") int run) {
+        if (login < 1 || submit < 1 || refresh < 1 || run < 1) throw new IllegalArgumentException("Rate limits must be positive");
         this.redis = redis;
         this.json = json;
         this.login = login;
         this.submit = submit;
         this.refresh = refresh;
+        this.run = run;
     }
 
     @Override public int getOrder() { return -10; }
@@ -61,6 +65,7 @@ public class DistributedRateLimit implements GlobalFilter, Ordered {
                 yield limit(exchange, chain, "login:" + address, login);
             }
             case "/api/v1/submissions" -> userLimit(exchange, chain, "submit", submit);
+            case GatewayConfiguration.CODE_RUN_PATH -> userLimit(exchange, chain, "run", run);
             case "/api/v1/users/me/recommendations/refresh" -> userLimit(exchange, chain, "ai", refresh);
             default -> chain.filter(exchange);
         };

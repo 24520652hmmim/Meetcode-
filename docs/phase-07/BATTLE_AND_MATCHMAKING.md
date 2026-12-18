@@ -32,6 +32,8 @@ Battle Service pins one published problem version for both players. Each player 
 
 ## Concurrency and result rules
 
+New rooms and matches store public input, expected output and optional explanations with the pinned problem in the existing battle JSON. The active room displays that snapshot alongside the title, difficulty, skills, constraints and limits. History responses omit the sample payload. For older rooms with no stored examples, the UI uses public catalog examples only when the published version equals the battle version. Hidden judge artifacts stay in Problem Service.
+
 - Invitations use 192 bits of randomness. Battle stores only the digest. Private rooms expire after five minutes by default. PostgreSQL row locking and seat uniqueness allow at most two participants. A partial unique index permits at most one active battle per user.
 - Redis stores a shared rating sorted set, enqueue-time ordering, and reservation metadata. A bounded Lua operation widens the rating window according to both players' wait and atomically reserves both. PostgreSQL locks the match and user IDs during creation. After a crash, expired reservations check for the matching committed battle before removing the hold or restoring eligible players.
 - An active battle defaults to 15 minutes. The deadline is persisted. A scheduler claims due battles in bounded batches. At cutoff, Submission takes the same per-battle database lock used by writers and seals acceptance. Battle may reconcile repeated snapshots until decisions are known.

@@ -95,13 +95,18 @@ public class BattleStore {
     }
 
     public View view(Battle battle) {
+        return view(battle, battle.state() != State.WAITING);
+    }
+
+    private View view(Battle battle, boolean includeExamples) {
         var result = sql.query("SELECT * FROM app.battle_results WHERE battle_id=?", (row, ignored) ->
                 new Result(row.getObject("winner_id", UUID.class), row.getObject("winner_submission_id", UUID.class),
                         Reason.valueOf(row.getString("reason")), instant(row,"decided_at")), battle.id())
                 .stream().findFirst().orElse(null);
         var problem = battle.problem();
         return new View(battle.id(), battle.state(), battle.language(), new ProblemView(problem.id(), problem.version(), problem.title(),
-                        problem.statement(), problem.constraints(), problem.timeLimitMs(), problem.memoryLimitMb(), problem.languages()),
+                        problem.statement(), problem.constraints(), problem.timeLimitMs(), problem.memoryLimitMb(), problem.languages(),
+                        problem.difficulty(), problem.skillIds(), includeExamples ? problem.examples() : null),
                 players(battle.id()), battle.createdAt(), battle.expiresAt(), battle.deadline(), battle.finishedAt(), result);
     }
 
@@ -110,7 +115,7 @@ public class BattleStore {
         var items = sql.query("""
                 SELECT b.* FROM app.battle_participants p JOIN app.battles b ON b.id=p.battle_id
                 WHERE p.user_id=? ORDER BY p.joined_at DESC,p.battle_id DESC LIMIT ? OFFSET ?
-                """, this::mapBattle, user, size, (long)page * size).stream().map(this::view).toList();
+                """, this::mapBattle, user, size, (long)page * size).stream().map(battle -> view(battle, false)).toList();
         return PageResponse.of(items, page, size, total);
     }
 

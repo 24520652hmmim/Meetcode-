@@ -26,6 +26,12 @@ public class ProblemInternalController {
         if(version<1) throw ProblemRules.error(400,"VALIDATION_ERROR","Positive pinned version required");
         return ApiResponse.ok(queries.evaluation(id.toString(),version),ProblemPublicController.requestId(request));
     }
+    @GetMapping("/{id}/preview-data") @PreAuthorize("hasAuthority('SERVICE_evaluation')")
+    public ApiResponse<EvaluationData> preview(@PathVariable UUID id,@RequestParam long version,HttpServletRequest request) {
+        ProblemPublicController.parameters(request,Set.of("version"));
+        if(version<1) throw ProblemRules.error(400,"VALIDATION_ERROR","Positive pinned version required");
+        return ApiResponse.ok(queries.preview(id.toString(),version),ProblemPublicController.requestId(request));
+    }
     @GetMapping("/{id}/versions/{version}/test-cases/{caseId}/{kind}") @PreAuthorize("hasAuthority('SERVICE_evaluation')")
     public ResponseEntity<byte[]> artifact(@PathVariable UUID id,@PathVariable long version,@PathVariable UUID caseId,@PathVariable String kind) {
         byte[] bytes=queries.artifact(id.toString(),version,caseId.toString(),kind);

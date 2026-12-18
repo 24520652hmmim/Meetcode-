@@ -74,8 +74,18 @@ public class ProblemQueryService {
         return new SubmissionMetadata(id,v.version(),c.difficulty(),c.skillIds(),c.languages(),c.timeLimitMs(),c.memoryLimitMb());
     }
     public EvaluationData evaluation(String id,long version) {
-        var v=store.version(store.require(id),version); var c=v.content();
-        return new EvaluationData(id,version,c.comparisonMode(),c.timeLimitMs(),c.memoryLimitMb(),c.languages(),v.checksum(),v.manifest().stream()
+        return evaluationData(store.version(store.require(id),version), false);
+    }
+    public EvaluationData preview(String id,long version) {
+        var problem=current(id);
+        if(problem.publishedVersion()!=version)
+            throw ProblemRules.error(409,"PROBLEM_VERSION_CHANGED","Reload the problem to run its current version");
+        return evaluationData(store.version(problem,version), true);
+    }
+    private EvaluationData evaluationData(ProblemVersion v,boolean publicOnly) {
+        var c=v.content();
+        return new EvaluationData(v.problemId(),v.version(),c.comparisonMode(),c.timeLimitMs(),c.memoryLimitMb(),c.languages(),v.checksum(),v.manifest().stream()
+                .filter(item -> !publicOnly || item.visibility()==Visibility.PUBLIC)
                 .map(item -> new WorkerCase(item.testCaseId(),item.visibility(),item.order(),item.inputSha256(),item.outputSha256(),item.inputBytes(),item.outputBytes())).toList());
     }
     public byte[] artifact(String id,long version,String caseId,String kind) {

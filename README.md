@@ -74,6 +74,7 @@ Chạy mỗi lệnh trong một terminal riêng, từ thư mục gốc.
 | Elo và bảng xếp hạng | Bật `USER_RATING_ENABLED` và `USER_LEADERBOARD_ENABLED` ở User Service. [Lịch sử rating](docs/phase-09/BE-122-rating-history.md) |
 | Hồ sơ kỹ năng và gợi ý | Bật `RECOMMENDATION_ENABLED` ở Recommendation Service và `RECOMMENDATION_ROUTES_ENABLED` ở Gateway. [Hướng dẫn gợi ý và Gemini](docs/phase-13/RECOMMENDATIONS.md) |
 | Chấm code | Evaluation mặc định chỉ mở endpoint quản lý. Để nhận verdict thật, cấu hình judge Linux riêng và các runner image theo [runbook Evaluation](docs/phase-05/RUNBOOK.md). |
+| Chạy thử code | Bật judge, sau đó cấu hình Gateway và Evaluation Service theo [hướng dẫn Run code](docs/CODE_RUN.md). |
 
 ### 3. Chạy frontend
 

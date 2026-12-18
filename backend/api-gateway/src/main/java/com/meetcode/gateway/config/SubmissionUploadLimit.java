@@ -14,7 +14,9 @@ import reactor.core.publisher.*;
 public class SubmissionUploadLimit implements GlobalFilter,Ordered {
     @Override public int getOrder() { return -110; }
     @Override public Mono<Void> filter(ServerWebExchange exchange,GatewayFilterChain chain) {
-        if(!"POST".equals(exchange.getRequest().getMethod().name()) || !exchange.getRequest().getPath().value().equals("/api/v1/submissions")) return chain.filter(exchange);
+        String path = exchange.getRequest().getPath().value();
+        if(!"POST".equals(exchange.getRequest().getMethod().name())
+                || !(path.equals("/api/v1/submissions") || path.equals(GatewayConfiguration.CODE_RUN_PATH))) return chain.filter(exchange);
         if(exchange.getRequest().getHeaders().getContentLength()>524288) return Mono.error(new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE));
         var count=new AtomicLong();
         var request=new ServerHttpRequestDecorator(exchange.getRequest()) {

@@ -90,8 +90,9 @@ public class EvaluationConfiguration {
         }
 
         @Bean("evaluationWorker")
-        WorkerControl workerControl(DockerSandbox sandbox, RabbitListenerEndpointRegistry listeners, MeterRegistry meters) {
-            return new WorkerControl(sandbox, listeners, meters);
+        WorkerControl workerControl(DockerSandbox sandbox, RabbitListenerEndpointRegistry listeners,
+                                    MeterRegistry meters, EvaluationSettings settings) {
+            return new WorkerControl(sandbox, listeners, meters, settings.maxConcurrentJobs());
         }
 
         @Bean

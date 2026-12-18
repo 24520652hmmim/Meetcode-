@@ -15,17 +15,31 @@ public final class BattleContract {
             "WRONG_ANSWER", "TIME_LIMIT_EXCEEDED", "MEMORY_LIMIT_EXCEEDED", "COMPILATION_ERROR",
             "RUNTIME_ERROR", "SYSTEM_ERROR");
 
+    public record PublicExample(String input, String expectedOutput, String explanation) {}
+
     public record Problem(String id, long version, String title, String difficulty, List<String> skillIds,
-                          List<String> languages, int timeLimitMs, int memoryLimitMb, String statement, String constraints) {
+                          List<String> languages, int timeLimitMs, int memoryLimitMb, String statement, String constraints,
+                          List<PublicExample> examples) {
         public Problem {
             skillIds = List.copyOf(skillIds);
             languages = List.copyOf(languages);
+            examples = examples == null ? null : List.copyOf(examples);
             if (id == null || version < 1 || title == null || difficulty == null || !DIFFICULTIES.contains(difficulty)
                     || skillIds.isEmpty() || skillIds.size() > 10 || languages.isEmpty() || languages.size() > 3
                     || !LANGUAGES.containsAll(languages)
                     || statement == null || constraints == null || timeLimitMs < 100 || timeLimitMs > 10000 || memoryLimitMb < 32 || memoryLimitMb > 1024) {
                 throw new IllegalArgumentException("Invalid battle problem metadata");
             }
+        }
+
+        public Problem(String id, long version, String title, String difficulty, List<String> skillIds,
+                       List<String> languages, int timeLimitMs, int memoryLimitMb, String statement, String constraints) {
+            this(id, version, title, difficulty, skillIds, languages, timeLimitMs, memoryLimitMb, statement, constraints, null);
+        }
+
+        public Problem admissionMetadata() {
+            return examples == null ? this
+                    : new Problem(id, version, title, difficulty, skillIds, languages, timeLimitMs, memoryLimitMb, statement, constraints);
         }
     }
 
