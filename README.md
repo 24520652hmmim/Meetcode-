@@ -1,18 +1,34 @@
 # MeetCode
 
-MeetCode là nền tảng luyện thuật toán. Người dùng có thể đăng ký, duyệt đề, viết và nộp lời giải Python, C++ hoặc Java, rồi xem lịch sử nộp bài. Admin quản lý đề, phiên bản đề và test case. Backend còn cung cấp phòng đấu, ghép trận theo Elo, bảng xếp hạng và gợi ý bài luyện theo kỹ năng. Gemini có thể xếp lại danh sách gợi ý khi được bật. Chế độ dựa trên quy tắc dùng được khi chưa cấu hình Gemini.
+MeetCode is an algorithm-practice platform. Users can register, browse problems, write and submit solutions in Python, C++, or Java, and review their submission history. Administrators can manage problems, problem versions, and test cases.
 
-Frontend dùng React, TypeScript, Vite và Monaco Editor. Backend dùng Java 21, Spring Boot, Spring Cloud Gateway và Maven Wrapper. Frontend gửi yêu cầu qua Gateway. Submission Service phát job qua RabbitMQ. Khi một judge được bật, Evaluation Service lấy phiên bản đề đã được ghim cho lượt nộp, chạy code với test case trong sandbox và gửi kết quả lại qua RabbitMQ.
+The backend also supports competitive battle rooms, Elo-based matchmaking, leaderboards, and skill-based practice recommendations. When configured, Gemini can rerank recommendation results. The rule-based recommendation mode works without Gemini.
 
-## Chạy local
+The frontend is built with React, TypeScript, Vite, and Monaco Editor. The backend uses Java 21, Spring Boot, Spring Cloud Gateway, and the Maven Wrapper. The frontend sends API requests through the Gateway. The Submission Service publishes evaluation jobs to RabbitMQ. When an evaluation judge is enabled, the Evaluation Service uses the problem version pinned to each submission, runs the submitted code against its test cases in a sandbox, and publishes the result back through RabbitMQ.
 
-Sau khi đã cài đặt lần đầu, mở Docker Desktop, chạy `./scripts/dev-up.sh`, khởi động các backend cần dùng rồi chạy `npm run dev` trong `frontend/`. Truy cập **[http://localhost:5173](http://localhost:5173)**.
+## Run locally
 
-Chuẩn bị **Java 21**, **Node.js 22.12+** và npm, **Docker Compose v2**, Bash, OpenSSL, jq và curl. Trên macOS, mở Docker Desktop và đợi `docker info` trả về thông tin server. Trên Windows, chạy các lệnh Bash trong WSL có bật Docker integration. Chạy các lệnh dưới đây từ thư mục gốc của repo, trừ chỗ có `cd`.
+After completing the one-time setup, start Docker Desktop, run `./scripts/dev-up.sh`, start the backend services you need, and then run `npm run dev` from `frontend/`. Open **[http://localhost:5173](http://localhost:5173)** in your browser.
 
-<a name="1-initialize-configuration-and-start-infrastructure"></a>
+### Prerequisites
 
-### 1. Tạo cấu hình và bật hạ tầng
+Install or make the following tools available:
+
+- **Java 21**
+- **Node.js 22.12 or later** and npm
+- **Docker Compose v2**
+- **Bash**
+- **OpenSSL**
+- **jq**
+- **curl**
+
+On macOS, start Docker Desktop and wait for `docker info` to return server information before running the setup commands. On Windows, run the Bash commands from WSL with Docker integration enabled.
+
+Unless a command explicitly changes directories, run it from the repository root.
+
+### 1. Configure and start the infrastructure
+
+Run the initialization scripts to create local configuration, then start the infrastructure:
 
 ```bash
 ./scripts/init-local-env.sh
@@ -23,24 +39,28 @@ Chuẩn bị **Java 21**, **Node.js 22.12+** và npm, **Docker Compose v2**, Bas
 ./scripts/compose.sh ps
 ```
 
-Các script tạo file `.env` riêng cho từng service, khóa JWT và thông tin xác thực nội bộ. Chúng giữ cấu hình local đã có. `dev-up.sh` khởi động năm dịch vụ hạ tầng bằng Docker Compose và thiết lập database, queue RabbitMQ cùng bucket MinIO. Lần đầu cần tải image và build MinIO nên có thể mất vài phút.
+The initialization scripts create separate `.env` files for the services, a JWT signing key, and internal service credentials. They preserve existing local configuration instead of replacing it. The `dev-up.sh` script starts the five infrastructure services with Docker Compose and initializes the databases, RabbitMQ queues, and MinIO bucket. The first run may take several minutes while Docker downloads images and builds the MinIO image.
 
-File cấu hình hạ tầng là `infrastructure/.env`. Mỗi backend đọc `backend/<service>/.env`. Nếu PostgreSQL hoặc MongoDB bị trùng cổng, đổi cổng host trong `infrastructure/.env` và cập nhật cùng cổng ở các service kết nối. Giữ khóa và mật khẩu trong file local. [Chi tiết cấu hình môi trường](docs/ENVIRONMENT_LAYOUT.md)
+Infrastructure settings are stored in `infrastructure/.env`. Each backend service reads its configuration from `backend/<service>/.env`. If the default PostgreSQL or MongoDB host port is already in use, change the host port in `infrastructure/.env` and update the corresponding connection port in each service that uses it. Keep local keys and passwords in local environment files; do not commit them.
 
-### 2. Build và chạy backend
+See [Environment configuration](docs/ENVIRONMENT_LAYOUT.md) for details about which settings belong to each file.
 
-Trên macOS, chọn Java 21 trong terminal build và từng terminal chạy service nếu máy đang mặc định dùng Java khác.
+### 2. Build and start the backend
+
+On macOS, select Java 21 in both the build terminal and each service terminal if the machine's default Java version is different:
 
 ```bash
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
+Build all backend modules from the repository root:
+
 ```bash
 (cd backend && ./mvnw -B -ntp -DskipTests package)
 ```
 
-Sửa các biến **đã có** trong `backend/api-gateway/.env` để bật API đăng nhập, đề bài và nộp bài.
+In `backend/api-gateway/.env`, set the following **existing** variables to enable the authentication, problem, and submission APIs:
 
 ```dotenv
 AUTH_USER_ROUTES_ENABLED=true
@@ -48,7 +68,7 @@ PROBLEM_ROUTES_ENABLED=true
 SUBMISSION_ROUTES_ENABLED=true
 ```
 
-Chạy mỗi lệnh trong một terminal riêng, từ thư mục gốc.
+Start each service in its own terminal, running the commands from the repository root:
 
 ```bash
 ./scripts/run-service.sh user-service
@@ -57,7 +77,7 @@ Chạy mỗi lệnh trong một terminal riêng, từ thư mục gốc.
 ./scripts/run-service.sh api-gateway
 ```
 
-Để khởi động đủ bảy tiến trình backend, mở thêm ba terminal.
+To run all seven backend processes, open three additional terminals and start the remaining services:
 
 ```bash
 ./scripts/run-service.sh evaluation-service
@@ -65,24 +85,26 @@ Chạy mỗi lệnh trong một terminal riêng, từ thư mục gốc.
 ./scripts/run-service.sh recommendation-service
 ```
 
-Để bật API của các tính năng bổ sung, cấu hình các feature flag tương ứng rồi khởi động lại service đã đổi cấu hình.
+Optional APIs require the corresponding service and Gateway feature flags. After changing a flag, restart the service whose configuration changed.
 
-| Tính năng | Thiết lập local |
+| Feature | Local setup |
 | --- | --- |
-| Phòng đấu và ghép trận | Chạy `./scripts/init-battle-env.sh`. Bật `BATTLE_ENABLED` ở Battle Service và `BATTLE_ROUTES_ENABLED` ở Gateway. [Hướng dẫn Battle](docs/phase-07/BATTLE_AND_MATCHMAKING.md) |
-| WebSocket trận đấu | Bật `BATTLE_REALTIME_ENABLED` ở Battle và Submission Service, cùng `BATTLE_REALTIME_ROUTES_ENABLED` ở Gateway. [Hướng dẫn WebSocket](docs/phase-08/BATTLE_REALTIME.md) |
-| Elo và bảng xếp hạng | Bật `USER_RATING_ENABLED` và `USER_LEADERBOARD_ENABLED` ở User Service. [Lịch sử rating](docs/phase-09/BE-122-rating-history.md) |
-| Hồ sơ kỹ năng và gợi ý | Bật `RECOMMENDATION_ENABLED` ở Recommendation Service và `RECOMMENDATION_ROUTES_ENABLED` ở Gateway. [Hướng dẫn gợi ý và Gemini](docs/phase-13/RECOMMENDATIONS.md) |
-| Chấm code | Evaluation mặc định chỉ mở endpoint quản lý. Để nhận verdict thật, cấu hình judge Linux riêng và các runner image theo [runbook Evaluation](docs/phase-05/RUNBOOK.md). |
+| Battle rooms and matchmaking | Run `./scripts/init-battle-env.sh`. Set `BATTLE_ENABLED` in the Battle Service and `BATTLE_ROUTES_ENABLED` in the Gateway. See the [Battle and matchmaking guide](docs/phase-07/BATTLE_AND_MATCHMAKING.md). |
+| Real-time battle updates over WebSocket | Set `BATTLE_REALTIME_ENABLED` in both the Battle and Submission Services, and set `BATTLE_REALTIME_ROUTES_ENABLED` in the Gateway. See the [WebSocket guide](docs/phase-08/BATTLE_REALTIME.md). |
+| Elo ratings and leaderboards | Set `USER_RATING_ENABLED` and `USER_LEADERBOARD_ENABLED` in the User Service. See the [rating history documentation](docs/phase-09/BE-122-rating-history.md). |
+| Skill profiles and recommendations | Set `RECOMMENDATION_ENABLED` in the Recommendation Service and `RECOMMENDATION_ROUTES_ENABLED` in the Gateway. See the [recommendations and Gemini guide](docs/phase-13/RECOMMENDATIONS.md). |
+| Code evaluation | By default, the Evaluation Service exposes management endpoints only. To receive actual verdicts, configure a dedicated Linux judge and runner images as described in the [Evaluation runbook](docs/phase-05/RUNBOOK.md). |
 
-### 3. Chạy frontend
+### 3. Start the frontend
+
+From the repository root, create the local frontend environment file if it does not already exist:
 
 ```bash
 cd frontend
 [ -f .env ] || cp .env.example .env
 ```
 
-Trong `frontend/.env`, sửa các biến sau để dùng API local.
+In `frontend/.env`, set the following values to use the local API:
 
 ```dotenv
 VITE_API_BASE_URL=/api/v1
@@ -91,43 +113,57 @@ VITE_SUBMISSION_MODE=queued-only
 GATEWAY_TARGET=http://127.0.0.1:8080
 ```
 
+Install the frontend dependencies and start the Vite development server:
+
 ```bash
 npm ci
 npm run dev
 ```
 
-Mở **[http://localhost:5173](http://localhost:5173)**. Dùng đúng hostname `localhost` để khớp origin đăng nhập mặc định. Vite chuyển tiếp `/api` đến Gateway.
+Open **[http://localhost:5173](http://localhost:5173)**. Use the `localhost` hostname so the browser origin matches the default authentication configuration. Vite proxies `/api` requests to the Gateway.
 
-- `queued-only` cho phép nộp code và theo dõi hàng đợi. Bài chờ verdict cho đến khi có worker chấm. Sau khi judge đã sẵn sàng, đổi thành `VITE_SUBMISSION_MODE=evaluation` rồi khởi động lại Vite.
-- Các trang Battle, Leaderboard và AI Practice gọi API thật qua Gateway. Bật backend và feature flag tương ứng ở bước 2. Gợi ý vẫn hoạt động ở chế độ dựa trên quy tắc khi chưa bật Gemini.
+- `queued-only` allows users to submit code and track it in the queue. Submissions remain pending until an evaluation worker is available. Once the judge is ready, set `VITE_SUBMISSION_MODE=evaluation` and restart Vite to enable evaluation mode.
+- The Battle, Leaderboard, and AI Practice pages call the backend APIs through the Gateway. Enable the relevant backend services and feature flags from step 2. Recommendations continue to use the rule-based mode when Gemini is not configured.
 
-### 4. Thêm đề để luyện tập
+### 4. Add practice problems
 
-Danh mục trên môi trường mới có thể trống. Admin có thể tạo và publish đề tại `/admin/problems`. Repo cũng có **7.500 cặp input/output cho 75 bài Blind 75** tại [seeds/blind75/cases](seeds/blind75/cases). Để đưa dữ liệu vào hệ thống, làm theo [hướng dẫn import Blind 75](seeds/blind75/README.md). Importer cần tài khoản có quyền `ADMIN`. Editor của các bài Blind 75 mở trống. Người dùng tự viết chương trình đọc stdin và in đáp án ra stdout. Nếu đã seed phiên bản có code mẫu, dùng `--templates-only` để bỏ code mẫu và giữ bộ testcase hiện có. Xem [quy trình cấp quyền local](docs/phase-04/OPERATIONS.md) nếu chưa có tài khoản admin.
+A new environment may have an empty problem catalog. An administrator can create and publish problems at `/admin/problems`.
 
-## Địa chỉ local
+The repository also includes **7,500 input/output pairs for 75 Blind 75 problems** in [seeds/blind75/cases](seeds/blind75/cases). Follow the [Blind 75 import guide](seeds/blind75/README.md) to load this data. The importer requires an account with the `ADMIN` role.
 
-| Backend | Cổng | Phụ trách |
+The editors for imported Blind 75 problems open with an empty solution. Users are expected to write a program that reads from standard input and writes its answer to standard output. If problem versions with starter code have already been seeded, use `--templates-only` to remove the starter code while preserving the existing test cases.
+
+If you do not yet have an administrator account, see the [local access operations guide](docs/phase-04/OPERATIONS.md).
+
+## Local service addresses
+
+### Backend services
+
+| Service | Default port | Responsibility |
+| --- | ---: | --- |
+| API Gateway | 8080 | Routes public API requests and handles JWT validation, CORS, and request rate limits |
+| User Service | 8081 | Authentication, user profiles, Elo ratings, and leaderboards |
+| Problem Service | 8082 | Problem catalog, problem versions, and test-case metadata |
+| Submission Service | 8083 | Stores submissions, publishes jobs to RabbitMQ, and returns submission status |
+| Evaluation Service | 8084 | Evaluates submissions on a dedicated judge and publishes results |
+| Battle Service | 8085 | Battle rooms, matchmaking, deadlines, and battle results |
+| Recommendation Service | 8086 | Skill profiles and practice recommendations |
+
+### Docker infrastructure
+
+| Infrastructure service | Default host port | Purpose |
 | --- | --- | --- |
-| API Gateway | 8080 | Định tuyến public API, JWT, CORS và giới hạn request |
-| User Service | 8081 | Đăng nhập, hồ sơ, Elo và bảng xếp hạng |
-| Problem Service | 8082 | Danh mục, phiên bản đề và metadata test case |
-| Submission Service | 8083 | Lưu lượt nộp, chuyển job sang RabbitMQ và trả trạng thái |
-| Evaluation Service | 8084 | Chấm bài trên judge riêng và phát kết quả |
-| Battle Service | 8085 | Phòng đấu, ghép trận, deadline và kết quả trận |
-| Recommendation Service | 8086 | Hồ sơ kỹ năng và gợi ý bài luyện |
+| PostgreSQL | `5432` | Databases for the User, Submission, Battle, and Recommendation Services |
+| MongoDB | `27017` | Problem statements, problem versions, and references to test-case data |
+| Redis | `6379` | Caching, rate limiting, matchmaking queues, and leaderboards |
+| RabbitMQ | `5672` for applications; [`15672`](http://localhost:15672) for the management UI | Transfers evaluation jobs and events between services |
+| MinIO | `9000` for the S3 API; [`9001`](http://localhost:9001) for the console | Stores test-case input and expected-output files |
 
-| Hạ tầng Docker | Cổng host mặc định | Vai trò |
-| --- | --- | --- |
-| PostgreSQL | `5432` | Database riêng cho User, Submission, Battle và Recommendation |
-| MongoDB | `27017` | Đề bài, phiên bản và tham chiếu tới dữ liệu test case |
-| Redis | `6379` | Cache, rate limit, hàng đợi ghép trận và bảng xếp hạng |
-| RabbitMQ | `5672` cho ứng dụng, [`15672`](http://localhost:15672) cho quản trị | Truyền job chấm và sự kiện giữa các service |
-| MinIO | `9000` cho S3 API, [`9001`](http://localhost:9001) cho console | Lưu file input và expected output của test case |
+The actual infrastructure host ports are configured in `infrastructure/.env`. Use the corresponding local administrator credentials from that file to sign in to the RabbitMQ management UI and MinIO Console.
 
-Các cổng hạ tầng thực tế lấy từ `infrastructure/.env`. Đăng nhập RabbitMQ UI và MinIO Console bằng tài khoản quản trị local tương ứng trong file đó.
+## Verify the setup and stop services
 
-## Kiểm tra và dừng
+Use these commands to inspect the infrastructure, view RabbitMQ logs, check Gateway readiness, and request the problem catalog through the frontend proxy:
 
 ```bash
 ./scripts/compose.sh ps -a
@@ -136,35 +172,37 @@ curl -fsS http://localhost:8080/actuator/health/readiness
 curl -fsS http://localhost:5173/api/v1/problems
 ```
 
-- Nếu Docker báo không kết nối được daemon, mở Docker Desktop và kiểm tra lại bằng `docker info`.
-- Nếu trang web báo `502`, kiểm tra Gateway ở cổng 8080, service nhận request và `GATEWAY_TARGET`.
-- Nếu đăng nhập hoặc đăng ký trả `403`, mở web qua `http://localhost:5173` và kiểm tra `AUTH_ALLOWED_ORIGINS` ở Gateway và User Service.
-- Nếu nộp bài bị treo ở trạng thái chờ, kiểm tra worker Evaluation và cấu hình judge trong [runbook](docs/phase-05/RUNBOOK.md).
+Troubleshooting tips:
 
-Với cách chạy Maven và Vite ở trên, dừng từng terminal bằng `Ctrl+C`, sau đó chạy `./scripts/dev-down.sh` để dừng hạ tầng và giữ dữ liệu trong Docker volumes.
+- If Docker cannot connect to its daemon, start Docker Desktop and confirm that `docker info` can reach the server.
+- If the web app displays `502`, check that the Gateway is running on port 8080, the target backend service is running, and `GATEWAY_TARGET` points to the Gateway.
+- If sign-in or registration returns `403`, open the app at `http://localhost:5173` and check `AUTH_ALLOWED_ORIGINS` in both the Gateway and User Service.
+- If a submission remains pending, check that the Evaluation worker is running and that the judge is configured as described in the [Evaluation runbook](docs/phase-05/RUNBOOK.md).
 
-### Phiên Docker chạy cả frontend và backend
+When running Maven and Vite directly on the host, stop each process with `Ctrl+C`. Then run `./scripts/dev-down.sh` to stop the infrastructure while preserving data in Docker volumes.
 
-Nếu máy đã được thiết lập file local `.local/docker-app/compose.yml`, frontend và bảy backend chạy trong Docker project `meetcode-app`, còn hạ tầng nằm trong project `meetcode`. Cấu hình Compose này được tạo riêng trên máy local. Với checkout mới, dùng hướng dẫn từ bước 1 ở trên. Build lại JAR theo bước 2 nếu đã đổi code backend.
+### Run the frontend and backend in Docker
+
+If the machine has a locally configured `.local/docker-app/compose.yml`, the frontend and all seven backend services run in the `meetcode-app` Docker Compose project, while infrastructure runs in the `meetcode` project. This Compose configuration is generated for the local machine and is not included as a standard configuration for a fresh checkout. For a fresh checkout, follow the setup steps above. Rebuild the JAR files using step 2 after changing backend code.
 
 ```bash
-# Khởi động hạ tầng, rồi khởi động frontend và backend
+# Start the infrastructure, then start the frontend and backend
 ./scripts/dev-up.sh
 docker compose -f .local/docker-app/compose.yml up -d
 
-# Xem trạng thái và log
+# Check service status and logs
 docker compose -f .local/docker-app/compose.yml ps -a
 docker compose -f .local/docker-app/compose.yml logs --tail=80 frontend api-gateway
 
-# Dừng ứng dụng trước, rồi dừng hạ tầng
+# Stop the application first, then stop the infrastructure
 docker compose -f .local/docker-app/compose.yml down
 ./scripts/dev-down.sh
 ```
 
-## Cấu trúc repo
+## Repository structure
 
-- [`frontend/`](frontend/) chứa React UI và cấu hình Vite.
-- [`backend/`](backend/) chứa Maven reactor và các module service.
-- [`infrastructure/`](infrastructure/) chứa Docker Compose, cấu hình khởi tạo và các sandbox image.
-- [`scripts/`](scripts/) chứa lệnh setup, startup và import đề.
-- [`docs/`](docs/) chứa thiết kế, hợp đồng API và tài liệu theo phase. Xem thêm [Problem API](docs/phase-03/API_CONTRACT.md), [vận hành Submission](docs/phase-04/OPERATIONS.md) và [Gateway và bảo mật](docs/phase-10/GATEWAY_AND_SECURITY.md).
+- [`frontend/`](frontend/) contains the React user interface and Vite configuration.
+- [`backend/`](backend/) contains the Maven reactor and backend service modules.
+- [`infrastructure/`](infrastructure/) contains Docker Compose configuration, initialization files, and sandbox images.
+- [`scripts/`](scripts/) contains setup, startup, and problem-import commands.
+- [`docs/`](docs/) contains design documents, API contracts, and phase-specific documentation. Start with the [Problem API contract](docs/phase-03/API_CONTRACT.md), [Submission operations guide](docs/phase-04/OPERATIONS.md), or [Gateway and security guide](docs/phase-10/GATEWAY_AND_SECURITY.md).
