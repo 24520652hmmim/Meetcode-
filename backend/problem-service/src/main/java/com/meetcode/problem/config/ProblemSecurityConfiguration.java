@@ -37,6 +37,7 @@ public class ProblemSecurityConfiguration {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET,"/internal/v1/problems/*/submission-metadata").hasAuthority("SERVICE_submission")
                 .requestMatchers(HttpMethod.GET,"/internal/v1/problems/*/evaluation-data",
+                        "/internal/v1/problems/*/preview-data",
                         "/internal/v1/problems/*/versions/*/test-cases/*/input",
                         "/internal/v1/problems/*/versions/*/test-cases/*/output").hasAuthority("SERVICE_evaluation")
                 .requestMatchers(HttpMethod.POST,"/internal/v1/problems/recommendation-candidates",

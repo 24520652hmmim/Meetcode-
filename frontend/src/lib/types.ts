@@ -91,6 +91,13 @@ export const submissionStates = [
   "SYSTEM_ERROR",
 ] as const;
 export type SubmissionStatus = (typeof submissionStates)[number];
+export interface CodeRunResult {
+  verdict?: Exclude<SubmissionStatus, "PENDING" | "QUEUED" | "RUNNING">;
+  stdout: string;
+  stdoutTruncated: boolean;
+  runtimeMs?: number;
+  memoryKb?: number;
+}
 export interface SubmissionAccepted {
   submissionId: string;
   problemId: string;
@@ -186,7 +193,10 @@ export interface BattleView {
     | "timeLimitMs"
     | "memoryLimitMb"
     | "languages"
-  >;
+  > &
+    Partial<Pick<ProblemDetail, "difficulty" | "examples">> & {
+      skillIds?: string[];
+    };
   participantIds: string[];
   createdAt: string;
   expiresAt?: string | null;

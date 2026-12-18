@@ -1,6 +1,7 @@
 package com.meetcode.battle.domain;
 
 import com.meetcode.common.BattleContract.Problem;
+import com.meetcode.common.BattleContract.PublicExample;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,7 +19,8 @@ public final class Battles {
 
     public record Result(UUID winnerId, UUID winnerSubmissionId, Reason reason, Instant decidedAt) {}
     public record ProblemView(String id, long version, String title, String statement, String constraints,
-                              int timeLimitMs, int memoryLimitMb, List<String> languages) {}
+                              int timeLimitMs, int memoryLimitMb, List<String> languages, String difficulty,
+                              List<String> skillIds, List<PublicExample> examples) {}
     public record View(UUID id, State state, Language language, ProblemView problem, List<UUID> participantIds,
                        Instant createdAt, Instant expiresAt, Instant deadline, Instant finishedAt, Result result) {}
     public record PrivateRoom(View battle, String invitation) {

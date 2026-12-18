@@ -21,6 +21,7 @@ import java.util.concurrent.ThreadLocalRandom;
 @Component
 public final class BattleClients {
     private static final int MAX_BODY_BYTES = 128 * 1024;
+    private static final int MAX_PROBLEM_BODY_BYTES = 512 * 1024;
     private final RestClient user;
     private final String userToken;
     private final RestClient problem;
@@ -33,9 +34,9 @@ public final class BattleClients {
         this.mapper = mapper;
         userToken = environment.getProperty("BATTLE_USER_CALLER_TOKEN", "");
         boolean local = !settings.enabled() || environment.acceptsProfiles(Profiles.of("local", "test"));
-        user = client(settings.userUrl(), local);
-        problem = client(settings.problemUrl(), local);
-        submission = client(settings.submissionUrl(), local);
+        user = client(settings.userUrl(), local, MAX_BODY_BYTES);
+        problem = client(settings.problemUrl(), local, MAX_PROBLEM_BODY_BYTES);
+        submission = client(settings.submissionUrl(), local, MAX_BODY_BYTES);
         if (settings.maxRange() < settings.initialRange()) throw new IllegalArgumentException("Invalid battle rating range");
         if (settings.enabled() && (!token(settings.submissionToken())
                 || settings.submissionTokenHash() == null || !settings.submissionTokenHash().matches("[0-9a-f]{64}"))) {
@@ -43,13 +44,13 @@ public final class BattleClients {
         }
     }
 
-    private RestClient client(URI uri, boolean local) {
+    private RestClient client(URI uri, boolean local, int maxBytes) {
         if (uri == null || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null
                 || uri.getFragment() != null || !(uri.getPath().isEmpty() || uri.getPath().equals("/"))
                 || !("https".equals(uri.getScheme()) || local && "http".equals(uri.getScheme()))) {
             throw new IllegalArgumentException("Battle service URLs must be trusted origins");
         }
-        return ServiceHttp.client(uri.toString(), 2500, MAX_BODY_BYTES,
+        return ServiceHttp.client(uri.toString(), 2500, maxBytes,
                 target -> !target.getPath().startsWith("/internal/v1/battle-submissions/battles/"));
     }
 
@@ -72,12 +73,12 @@ public final class BattleClients {
             if (item == null || item.id() == null || item.version() < 1) continue;
             UUID id;
             try { id = UUID.fromString(item.id()); } catch (IllegalArgumentException invalid) { continue; }
-            Detail detail = get(problem.get().uri("/api/v1/problems/{id}", id), Detail.class, 404);
+            Detail detail = get(problem.get().uri("/api/v1/problems/{id}", id), Detail.class, 404, MAX_PROBLEM_BODY_BYTES);
             if (detail == null || !item.id().equals(detail.id()) || item.version() != detail.version()
                     || detail.languages() == null || detail.languages().isEmpty()) continue;
             return new Problem(detail.id(), detail.version(), detail.title(), detail.difficulty(),
                     detail.skills().stream().map(Skill::id).toList(), detail.languages(),
-                    detail.timeLimitMs(), detail.memoryLimitMb(), detail.statement(), detail.constraints());
+                    detail.timeLimitMs(), detail.memoryLimitMb(), detail.statement(), detail.constraints(), detail.examples());
         }
         throw new ApiException(503, "BATTLE_PROBLEM_UNAVAILABLE", "Published problem changed; retry matching");
     }
@@ -94,14 +95,18 @@ public final class BattleClients {
     }
 
     private <T> T get(RestClient.RequestHeadersSpec<?> request, Class<T> type, int missingStatus) {
+        return get(request, type, missingStatus, MAX_BODY_BYTES);
+    }
+
+    private <T> T get(RestClient.RequestHeadersSpec<?> request, Class<T> type, int missingStatus, int maxBytes) {
         JavaType envelope = mapper.getTypeFactory().constructParametricType(ApiResponse.class, type);
         try {
             return request.exchange((sent, response) -> {
                 int status = response.getStatusCode().value();
                 if (status == missingStatus) return null;
                 if (status != 200) throw invalid();
-                byte[] bytes = response.getBody().readNBytes(MAX_BODY_BYTES + 1);
-                if (bytes.length > MAX_BODY_BYTES) throw invalid();
+                byte[] bytes = response.getBody().readNBytes(maxBytes + 1);
+                if (bytes.length > maxBytes) throw invalid();
                 ApiResponse<T> result = mapper.readValue(bytes, envelope);
                 if (result == null || !result.success()) throw invalid();
                 return Objects.requireNonNull(result.data());
@@ -120,6 +125,7 @@ public final class BattleClients {
     private record Catalog(List<CatalogItem> items) {}
     private record CatalogItem(String id, long version) {}
     private record Detail(String id, long version, String title, String difficulty, List<Skill> skills,
-                          List<String> languages, int timeLimitMs, int memoryLimitMb, String statement, String constraints) {}
+                          List<String> languages, int timeLimitMs, int memoryLimitMb, String statement, String constraints,
+                          List<PublicExample> examples) {}
     private record Skill(String id) {}
 }

@@ -85,7 +85,7 @@ public class BattleService {
             throw new ApiException(409, "BATTLE_NOT_ACTIVE", "Battle is closed for submissions");
         if (!battle.problem().id().equals(check.problemId()) || !battle.problem().languages().contains(check.language()))
             throw new ApiException(422, "BATTLE_SUBMISSION_MISMATCH", "Problem or language does not match the battle problem");
-        return new Admission(id, check.userId(), battle.deadline(), battle.problem());
+        return new Admission(id, check.userId(), battle.deadline(), battle.problem().admissionMetadata());
     }
 
     @Transactional(timeout = 10)

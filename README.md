@@ -89,11 +89,12 @@ Optional APIs require the corresponding service and Gateway feature flags. After
 
 | Feature | Local setup |
 | --- | --- |
-| Battle rooms and matchmaking | Run `./scripts/init-battle-env.sh`. Set `BATTLE_ENABLED` in the Battle Service and `BATTLE_ROUTES_ENABLED` in the Gateway. See the [Battle and matchmaking guide](docs/phase-07/BATTLE_AND_MATCHMAKING.md). |
-| Real-time battle updates over WebSocket | Set `BATTLE_REALTIME_ENABLED` in both the Battle and Submission Services, and set `BATTLE_REALTIME_ROUTES_ENABLED` in the Gateway. See the [WebSocket guide](docs/phase-08/BATTLE_REALTIME.md). |
-| Elo ratings and leaderboards | Set `USER_RATING_ENABLED` and `USER_LEADERBOARD_ENABLED` in the User Service. See the [rating history documentation](docs/phase-09/BE-122-rating-history.md). |
-| Skill profiles and recommendations | Set `RECOMMENDATION_ENABLED` in the Recommendation Service and `RECOMMENDATION_ROUTES_ENABLED` in the Gateway. See the [recommendations and Gemini guide](docs/phase-13/RECOMMENDATIONS.md). |
-| Code evaluation | By default, the Evaluation Service exposes management endpoints only. To receive actual verdicts, configure a dedicated Linux judge and runner images as described in the [Evaluation runbook](docs/phase-05/RUNBOOK.md). |
+| Phòng đấu và ghép trận | Chạy `./scripts/init-battle-env.sh`. Bật `BATTLE_ENABLED` ở Battle Service và `BATTLE_ROUTES_ENABLED` ở Gateway. [Hướng dẫn Battle](docs/phase-07/BATTLE_AND_MATCHMAKING.md) |
+| WebSocket trận đấu | Bật `BATTLE_REALTIME_ENABLED` ở Battle và Submission Service, cùng `BATTLE_REALTIME_ROUTES_ENABLED` ở Gateway. [Hướng dẫn WebSocket](docs/phase-08/BATTLE_REALTIME.md) |
+| Elo và bảng xếp hạng | Bật `USER_RATING_ENABLED` và `USER_LEADERBOARD_ENABLED` ở User Service. [Lịch sử rating](docs/phase-09/BE-122-rating-history.md) |
+| Hồ sơ kỹ năng và gợi ý | Bật `RECOMMENDATION_ENABLED` ở Recommendation Service và `RECOMMENDATION_ROUTES_ENABLED` ở Gateway. [Hướng dẫn gợi ý và Gemini](docs/phase-13/RECOMMENDATIONS.md) |
+| Chấm code | Evaluation mặc định chỉ mở endpoint quản lý. Để nhận verdict thật, cấu hình judge Linux riêng và các runner image theo [runbook Evaluation](docs/phase-05/RUNBOOK.md). |
+| Chạy thử code | Bật judge, sau đó cấu hình Gateway và Evaluation Service theo [hướng dẫn Run code](docs/CODE_RUN.md). |
 
 ### 3. Start the frontend
 

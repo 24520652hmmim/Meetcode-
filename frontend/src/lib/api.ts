@@ -3,6 +3,7 @@ import type {
   AdminProblem,
   BattleRoom,
   BattleView,
+  CodeRunResult,
   AttachedCase,
   DraftFields,
   Language,
@@ -97,6 +98,21 @@ export const api = {
       data: body,
       headers: { "Idempotency-Key": key },
       authRequired: true,
+    }),
+  runCode: (
+    body: {
+      problemId: string;
+      problemVersion: number;
+      language: Language;
+      sourceCode: string;
+    } & ({ exampleIndex: number } | { stdin: string; expectedOutput?: string }),
+  ) =>
+    request<CodeRunResult>({
+      method: "POST",
+      url: "/code-runs",
+      data: body,
+      authRequired: true,
+      timeout: 95000,
     }),
   submission: (id: string, source = false, signal?: AbortSignal) =>
     request<SubmissionDetail>({

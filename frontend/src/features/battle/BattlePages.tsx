@@ -19,6 +19,7 @@ import {
   useParams,
 } from "react-router-dom";
 import {
+  DifficultyTag,
   EmptyPanel,
   ErrorPanel,
   LoadingCard,
@@ -30,6 +31,7 @@ import { dateTime, languageNames, titleCase } from "../../lib/presentation";
 import type { BattleView, Language } from "../../lib/types";
 import { useAuth } from "../auth/useAuth";
 import { draftKey, draftStore } from "../problems/drafts";
+import { PublicExamples } from "../problems/PublicExamples";
 
 const CodeEditor = lazy(() => import("../../components/CodeEditor"));
 const REFRESH_MS = 3000;
@@ -386,6 +388,69 @@ function BattleEditor({ battle, open }: { battle: BattleView; open: boolean }) {
   );
 }
 
+function BattleProblem({ problem }: { problem: BattleView["problem"] }) {
+  const catalog = useQuery({
+    queryKey: ["public", "problem", problem.id],
+    queryFn: ({ signal }) => api.problem(problem.id, signal),
+    enabled: problem.examples == null,
+  });
+  const matching =
+    catalog.data?.version === problem.version ? catalog.data : undefined;
+  const difficulty = problem.difficulty ?? matching?.difficulty;
+  const examples = problem.examples ?? matching?.examples;
+  const skillLabels =
+    matching?.skills ??
+    problem.skillIds?.map((id) => ({
+      id,
+      label: titleCase(id.replaceAll("-", "_")),
+    }));
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2>{problem.title}</h2>
+        {difficulty && <DifficultyTag value={difficulty} />}
+      </div>
+      <div className="problem-metadata">
+        <span>{problem.timeLimitMs} ms</span>
+        <span>{problem.memoryLimitMb} MiB</span>
+        <span>Version {problem.version}</span>
+      </div>
+      {skillLabels?.length ? (
+        <div className="skill-tags">
+          {skillLabels.map(({ id, label }) => (
+            <Tag key={id}>{label}</Tag>
+          ))}
+        </div>
+      ) : null}
+      <div className="statement-content">
+        <h2>Description</h2>
+        <p className="plain-content">{problem.statement}</p>
+        {problem.constraints && (
+          <>
+            <h2>Constraints</h2>
+            <p className="plain-content">{problem.constraints}</p>
+          </>
+        )}
+        <h2>Public examples</h2>
+        {examples ? (
+          <PublicExamples examples={examples} />
+        ) : catalog.isError ? (
+          <ErrorPanel
+            error={catalog.error}
+            title="Could not load public examples"
+            retry={() => void catalog.refetch()}
+          />
+        ) : catalog.isPending ? (
+          <LoadingCard />
+        ) : (
+          <p>Public examples are unavailable for this battle's version.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function LiveBattlePage() {
   const { battleId = "" } = useParams();
   const location = useLocation();
@@ -476,16 +541,7 @@ export function LiveBattlePage() {
       ) : (
         <div className="workspace-grid">
           <section className="panel problem-panel">
-            <h2>Problem</h2>
-            <div className="problem-metadata">
-              <span>{battle.problem.timeLimitMs} ms</span>
-              <span>{battle.problem.memoryLimitMb} MiB</span>
-              <span>Version {battle.problem.version}</span>
-            </div>
-            <p className="plain-content">{battle.problem.statement}</p>
-            {battle.problem.constraints && (
-              <p className="plain-content">{battle.problem.constraints}</p>
-            )}
+            <BattleProblem problem={battle.problem} />
             <h2>Players</h2>
             <ul>
               {battle.participantIds.map((id) => (

@@ -45,8 +45,19 @@ if [[ ! -e $private ]]; then
 fi
 
 for module in "${services[@]}"; do
-    case "$module" in user-service|evaluation-service) continue ;; esac
+    [[ $module != user-service ]] || continue
     load_env "$module"
+    if [[ $module == evaluation-service ]] && [[ $(env_get EVALUATION_PREVIEW_ENABLED || :) == true ]]; then
+        update_env "$module" AUTH_JWT_ISSUER "$issuer"
+        update_env "$module" AUTH_JWT_AUDIENCE "$audience"
+        update_env "$module" AUTH_JWT_KEY_ID "$key_id"
+        if [[ -z $(env_get AUTH_JWT_PUBLIC_KEY_FILE || :) ]]; then
+            update_env "$module" AUTH_JWT_PUBLIC_KEY_FILE backend/evaluation-service/.local/keys/access-public.pem
+        fi
+        load_env "$module"
+    elif [[ $module == evaluation-service ]]; then
+        continue
+    fi
     if [[ $(env_get AUTH_JWT_ISSUER) != "$issuer" || $(env_get AUTH_JWT_AUDIENCE) != "$audience" ||
           $(env_get AUTH_JWT_KEY_ID) != "$key_id" ]]; then
         die "Trust identity differs in $module; coordinate rotation explicitly"

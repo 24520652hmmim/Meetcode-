@@ -67,7 +67,7 @@ public final class BattleOutbox {
                     ORDER BY next_attempt_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED)
                 RETURNING u.event_id,u.payload::text,u.attempts,u.correlation_id
                 """, (row, ignored) -> new Claim(row.getObject(1, UUID.class), lease, row.getString(2), row.getInt(3),
-                row.getObject(4, UUID.class)))
+                row.getObject(4, UUID.class)), lease)
                 .stream().findFirst();
     }
 

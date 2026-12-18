@@ -6,6 +6,7 @@ import com.meetcode.evaluation.domain.Evaluation.*;
 import com.meetcode.evaluation.integration.InternalJudgeClient;
 import com.meetcode.evaluation.integration.JudgeData;
 import com.meetcode.evaluation.sandbox.SandboxRuntime.Observation;
+import com.meetcode.evaluation.sandbox.SandboxRuntime.Outcome;
 
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -75,6 +76,25 @@ public final class Judge {
         return new Result(Verdict.ACCEPTED, passed, total, maxTime, maxMemory, null);
     }
 
+    public record PreviewResult(Verdict verdict, String stdout, boolean stdoutTruncated, Long runtimeMs, Long memoryKb) {}
+
+    public PreviewResult preview(Job job, Limits limits, Mode mode, byte[] source, byte[] stdin,
+                                 byte[] expected, Deadline deadline) throws InterruptedException {
+        var executor = executors.get(job.language());
+        String normalized = expected == null ? null : outputs.expected(expected, mode);
+        var compilation = executor.prepare(job, source, deadline);
+        if (compilation.failure() != null) return new PreviewResult(compilation.failure(), "", false, null, null);
+        requireBudget(deadline, limits.timeMs());
+        var observation = executor.executeCase(job, limits, compilation, stdin, deadline);
+        byte[] stdout = observation.stdout();
+        int length = Math.min(stdout.length, 16 * 1024);
+        Verdict result = verdict(observation, normalized, mode);
+        if (result == Verdict.ACCEPTED && expected == null) result = null;
+        return new PreviewResult(result, new String(stdout, 0, length, StandardCharsets.UTF_8),
+                length < stdout.length || observation.outcome() == Outcome.OUTPUT_LIMIT,
+                observation.runtimeMs(), observation.memoryKb());
+    }
+
     private Limits validate(Job job, ExecutionData execution, Manifest manifest) {
         var limits = new Limits(manifest.timeLimitMs(), manifest.memoryLimitMb());
         int total = manifest.manifest().size();
@@ -111,6 +131,7 @@ public final class Judge {
             case OOM -> Verdict.MEMORY_LIMIT_EXCEEDED;
             case EXITED -> {
                 if (observation.exitCode() != 0) yield Verdict.RUNTIME_ERROR;
+                if (expected == null) yield Verdict.ACCEPTED;
                 yield switch (outputs.compare(observation.stdout(), expected, mode)) {
                     case MATCH -> Verdict.ACCEPTED;
                     case MISMATCH -> Verdict.WRONG_ANSWER;

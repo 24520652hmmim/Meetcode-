@@ -6,9 +6,23 @@ import org.springframework.cloud.gateway.route.*;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
+import static org.springframework.cloud.gateway.support.RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR;
 
 @Configuration(proxyBeanMethods = false)
 public class GatewayConfiguration {
+    public static final String CODE_RUN_PATH = "/api/v1/code-runs";
+
+    @Bean
+    RouteLocator codeRunRoutes(RouteLocatorBuilder builder, Environment environment) {
+        var routes = builder.routes();
+        if (environment.getProperty("EVALUATION_PREVIEW_ROUTES_ENABLED", Boolean.class, false)) {
+            routes.route("evaluation-code-run", route -> route.path(CODE_RUN_PATH).and().method(HttpMethod.POST)
+                    .metadata(RESPONSE_TIMEOUT_ATTR, 90_000)
+                    .uri(environment.getProperty("EVALUATION_SERVICE_URL", "http://127.0.0.1:8084")));
+        }
+        return routes.build();
+    }
     @Bean @Profile({"local", "test"})
     RouteLocator diagnosticRoutes(RouteLocatorBuilder builder, Environment environment) {
         var routes = builder.routes();

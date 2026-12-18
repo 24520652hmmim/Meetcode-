@@ -47,7 +47,12 @@ public final class EvaluationWorker {
         long start = System.nanoTime();
         control.active().incrementAndGet();
         try {
-            process(delivery, channel);
+            if (!control.checkoutSlot()) return;
+            try {
+                process(delivery, channel);
+            } finally {
+                control.releaseSlot();
+            }
         } catch (InterruptedException interrupted) {
             control.pause("interrupted");
             Thread.currentThread().interrupt();

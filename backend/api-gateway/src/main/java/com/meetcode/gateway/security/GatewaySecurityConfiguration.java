@@ -1,5 +1,6 @@
 package com.meetcode.gateway.security;
 import com.meetcode.gateway.config.BattleRoutePolicy;
+import com.meetcode.gateway.config.GatewayConfiguration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.meetcode.common.*;
@@ -128,6 +129,9 @@ public class GatewaySecurityConfiguration {
             if (local) auth.pathMatchers(HttpMethod.GET, "/api/v1/system/user/ping", "/api/v1/system/problem/ping",
                     "/api/v1/system/submission/ping", "/api/v1/system/battle/ping", "/api/v1/system/recommendation/ping").permitAll();
             auth.matchers(submissionProtected).hasAnyRole("USER","ADMIN");
+            if (environment.getProperty("EVALUATION_PREVIEW_ROUTES_ENABLED", Boolean.class, false)) {
+                auth.pathMatchers(HttpMethod.POST, GatewayConfiguration.CODE_RUN_PATH).hasAnyRole("USER", "ADMIN");
+            }
             auth.matchers(battleProtected).hasAnyRole("USER", "ADMIN");
             auth.matchers(recommendationProtected).hasAnyRole("USER", "ADMIN");
             if (battleRealtime) {
